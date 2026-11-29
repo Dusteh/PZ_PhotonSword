@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Photon Sword's Force Grip victim animation (player/movement): plays PS_ForceChoked (lifted off the ground,
+     clutching throat, legs kicking) while PSGripped=true. Priority 300 / ConditionPriority 280 beats A-Life
+     zombie-shell nodes (up to 230). Written by tools/gen_power_animsets.py. -->
+<animNode>
+	<m_Name>PSForceChoked</m_Name>
+	<m_AnimName>PS_ForceChoked</m_AnimName>
+	<m_Looped>true</m_Looped>
+	<m_Priority>300</m_Priority>
+	<m_ConditionPriority>280</m_ConditionPriority>
+	<m_BlendTime>0.12</m_BlendTime>
+	<m_BlendOutTime>0.18</m_BlendOutTime>
+	<m_StopAnimOnExit>true</m_StopAnimOnExit>
+	<m_SyncTrackingEnabled>false</m_SyncTrackingEnabled>
+	<m_Conditions><m_Name>PSGripped</m_Name><m_Type>BOOL</m_Type><m_Value>true</m_Value></m_Conditions>
+	<m_SubStateBoneWeights><boneName>Bip01</boneName><weight>1</weight></m_SubStateBoneWeights>
+</animNode>

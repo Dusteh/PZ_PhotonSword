@@ -25,7 +25,7 @@ from pathlib import Path
 
 import numpy as np
 
-import xfile
+from animlib import xfile
 from animlib import DEFAULT_PZ, BREATH_SECONDS, Pose, _rodrigues, rotation_between, solve_leg, write
 from make_guard import elbow
 from make_ready import (BASE, OFF_ELBOW, REST, SWORD_AT, SWORD_ELBOW, arm_clearance, build, frame, grips, slerp,

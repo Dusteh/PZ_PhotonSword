@@ -3,18 +3,15 @@
 A Build 42 mod for [Project Zomboid](https://projectzomboid.com/) that adds photon swords to the game.
 Each one is a two-handed energy blade you can find, ignite, and fight with.
 
-This repo ([github.com/Dusteh/PZ_PhotonSword](https://github.com/Dusteh/PZ_PhotonSword)) holds every mod in the family,
-each uploaded to the Workshop as its own item:
+This repo ([github.com/Dusteh/PZ_PhotonSword](https://github.com/Dusteh/PZ_PhotonSword)) holds the mod:
 
 | Mod | ID | What it does |
 |---|---|---|
-| Photon Sword | `PhotonSword` | The sword: hilt, battery, blade, stance, deflecting gunfire, blocking photon swords, cutting |
-| Photon Sword Forms | `PhotonSwordForms` | Fighting styles on Senator's Martial Arms ([docs](docs/PhotonSwordForms.md)) |
-| Photon Sword - Project A-Life | `PhotonSwordALife` | Patch: A-Life NPCs carry photon swords, and the guard deflects their gunfire |
-| Photon Sword - Bandits | `PhotonSwordBandits` | Patch: bandits carry photon swords, and the guard deflects their gunfire |
-| Photon Sword - Echoes of Humanity | `PhotonSwordEoH` | Patch (with a Java plugin): Echoes of Humanity NPCs carry photon swords, and the guard deflects their gunfire |
-
-The two NPC patches keep the same feature set: see [NPC patch feature set](docs/NPC_PATCHES.md).
+| Photon Sword | `PhotonSword` | The sword: hilt, battery, blade, stance, deflecting gunfire, blocking photon swords, cutting. Requires [Style Framework](../style_framework) |
+NPCs from Echoes of Humanity, Project A-Life and Bandits carry, light and block with photon swords, and the guard
+deflects their gunfire, through Style Framework's NPC support, with no patch mod: see [Photon Sword and
+NPCs](docs/NPCS.md). (The three patch mods, Photon Sword - Project A-Life, - Bandits and - Echoes of Humanity, were
+folded in on 2026-11-26.)
 
 ## Goal
 
@@ -40,7 +37,7 @@ Zomboid's survival balance:
 |---|---|
 | Game version | Build 42.22 or later (`versionMin=42.22.0` in every `mod.info`) |
 | Language | Lua 5.1 (Kahlua) plus PZ item/model script `.txt` files |
-| Mod IDs | `PhotonSword`, `PhotonSwordForms`, `PhotonSwordALife`, `PhotonSwordBandits`, `PhotonSwordEoH` (each must match `id=` in its `mod.info`) |
+| Mod ID | `PhotonSword` (must match `id=` in its `mod.info`) |
 
 ## Layout
 
@@ -66,18 +63,13 @@ PhotonSword/
             ├── models_X/         # 3D models (.fbx / .X)
             ├── textures/         # Item_*.png icons, model textures
             └── sound/            # hum, ignite, swing, clash
-PhotonSwordForms/                 # Companion mod: Forms, fighting styles (docs/PhotonSwordForms.md)
-PhotonSwordALife/                 # Patch mod: Project A-Life NPCs carry swords and are deflected
-PhotonSwordBandits/               # Patch mod: bandits carry swords and are deflected
-PhotonSwordEoH/                   # Patch mod: Echoes of Humanity NPCs; java/ is its FJL plugin's source
 dev/PS_DevKit.lua                 # Dev kits, deployed for testing only
-dev/PSF_DevKit.lua
-dev/PSA_DevKit.lua                # A-Life photon sword duel (PSDevKit.duel)
-dev/PSE_DevKit.lua                # Echoes of Humanity checks (PSEDevKit.spawn, duel, status, arm, strike)
+dev/PSA_DevKit.lua                # A-Life photon sword duel (PSDevKit.duel); inert without A-Life
+dev/PSE_DevKit.lua                # Echoes of Humanity checks (PSEDevKit.spawn, duel, status, arm, strike, parryDemo)
 dev/*_DevKitTest.lua              # In-game test suites (PSTest.run)
-docs/PhotonSwordForms.md          # Photon Sword Forms' docs
-docs/NPC_PATCHES.md               # The feature set every NPC patch keeps
-tools/                            # Model, sound, animation, AnimSet, and manual generators
+docs/NPCS.md                      # What NPCs do with photon swords, and where Style Framework does it
+tools/                            # Model, sound, animation, AnimSet, and manual generators;
+                                  # deprecate_old_items.sh stages the original items' final update
 deploy.sh                         # Copies every mod into ~/Zomboid/mods for testing
 release.sh                        # Checks every mod and builds it into releases/ for the Workshop
 releases/                         # Built Workshop folders (gitignored)
@@ -86,8 +78,8 @@ releases/                         # Built Workshop folders (gitignored)
 Only each mod's `workshop.txt`, `preview.png`, and `Contents/` reach Steam (see
 [Releasing](#releasing-to-the-steam-workshop)). `tools/`, `dev/`, and `docs/` stay in the repo.
 
-For local testing, run `./deploy.sh` to copy every mod here (Photon Sword, Photon Sword Forms, and
-the patches) into `~/Zomboid/mods/`.
+For local testing, run `./deploy.sh` to copy the mod
+into `~/Zomboid/mods/`.
 Don't symlink it: the game breaks script paths for symlinked mods (`FileNotFoundException` on
 `/home/<user>/Zomboid/mods/home/<user>/zomboid/mods/...`). Re-run the script after every change.
 The game also loads mods from upload copies in `~/Zomboid/Workshop/` and from Steam
@@ -100,7 +92,11 @@ reads mods only at startup.
 
 ## Current status
 
-The basics are implemented but **not yet tested in-game**.
+Status (2026-11-27): the sword, its NPC support and the thirteen photon powers are built, and the in-game suites
+pass (`SFDevKit.testAll()`: 55 passed, 0 failed; see In-game tests). Still open: Echoes of Humanity's survivor
+parry is off (`PS.SURVIVOR_PARRY`), the A-Life duel test is left out of `testAll` (A-Life's NPCs don't hold their
+swords in a duel, an A-Life issue), and the new Workshop items and the originals' deprecation uploads are still to
+do. Prepared for multiplayer but untested.
 
 - **Items** (`scripts/item_photonsword.txt`): `PhotonSword.PhotonSwordHilt` (inert) and
   `PhotonSword.PhotonSword` (ignited). Ignite and extinguish swap one type for the other, keeping
@@ -126,7 +122,8 @@ The basics are implemented but **not yet tested in-game**.
   Limestone. Snow cuts the chance like it does for stones.
 - **Mod options** (Options > Mods > Photon Sword, `client/PhotonSword/PS_Options.lua`),
   per-player client settings:
-  - Hotkeys: Ignite / Extinguish (default `Z`, the sword in your hands), Swap
+  - Hotkeys: Ignite / Extinguish (default `Z`, the sword in your hands; it steps aside while aiming, where
+    Style Framework's dodge takes Z, since 2026-11-27), Swap
     Battery (default `R`, ignored while R would reload, sharpen, or rotate a placement), Toggle
     Cutting (default `X`), and Extinguish When Holstered.
   - Visuals: blade light on/off and radius, Default Two-Handed Animations (off; the
@@ -136,10 +133,8 @@ The basics are implemented but **not yet tested in-game**.
   - Deflect: Show Deflect Text and Deflect Spark Sound.
   - Notifications: the low-power warning threshold.
 
-  Photon Sword Forms adds its own section (Forms: Dodging) to this entry.
-- **Sandbox options** (`media/sandbox-options.txt`, Photon Sword page): one page for this mod and
-  its patch mods, in titled sections (Photon Sword, Cutting, Deflecting Gunfire, Blocking Photon
-  Swords, then Photon Sword Forms, Project A-Life NPCs, and Bandits NPCs when those are on).
+- **Sandbox options** (`media/sandbox-options.txt`, Photon Sword page): one page in titled
+  sections (Photon Sword, Cutting, Deflecting Gunfire, Blocking Photon Swords, NPCs, Photon Powers).
   Each mod puts its options on `page = PhotonSword` and registers its section with
   `PS.addSandboxSection(order, title, patterns...)`; `client/PhotonSword/PS_SandboxPage.lua`
   sorts the page and adds the titles (`Sandbox_Title_<title>`), which the new-game sandbox screen
@@ -152,24 +147,26 @@ The basics are implemented but **not yet tested in-game**.
   off), and Instant Chop / Clear Vegetation (default on), plus a Cut Effect choice (Destroy or Set
   on Fire). Deflecting gunfire has its own: Deflect Bullets (on), Deflect Chance at No Skill / Full
   Skill (10 / 80%), Deflected Bullets Hit the Shooter (on), Soak Shotgun Blasts (on), Blast Soaked at
-  No Skill / Full Skill (10 / 50%), and Whole Blast Blocked at Full Skill (60%). Blocking photon
-  swords has Guard Blocks Photon Swords (on), Block Chance at No Skill / Full Skill (30 / 90%), NPC
+  No Skill / Full Skill (10 / 50%), and Whole Blast Blocked at Full Skill (60%). Parrying melee
+  strikes has Guard Parries Melee Strikes (on; the key is still `BlockPhotonSwords`), Block Chance at No Skill / Full Skill (30 / 90%), NPC
   Block Chance (35%), and NPC vs NPC Block Chance (20%).
-- **Cutting**: on each swing of an ignited blade, `client/PhotonSword/PS_Swing.lua` sends a `cut`
-  command with the player's facing; `server/PhotonSword/PS_Cutting.lua` cuts one door, window, wall,
-  or fence on each edge faced, one object standing in the square in front, and fells trees and
-  clears bushes and tall grass on the player's square and the one in front. Removal goes through
-  vanilla's sledgehammer code, and objects it refuses (floors, water, curbs, litter) are skipped.
-  Map objects follow their category's option; anything player-built (`IsoThumpable`) follows
-  Destroy Player-Built Objects. The Cut Effect option (default Destroy) can instead set targets
-  on fire with `IsoFireManager.StartFire`: on the far side of an edge, or in the square in front,
-  never on the player's own square. Other players' safehouses are never cut. The server ignores cut
-  commands faster than one per 300 ms per player.
-  Each cut plays vanilla's break sound for what was cut (door and player-built break sounds,
-  `SmashWindow`, furniture breaks matched to material, `BreakPlant`/`RemovePlant`; trees play
-  their own `FallingTree`), broadcast from the server in multiplayer.
-  Cutting is off for each player until they turn it on with the Toggle Cutting hotkey (X by
-  default, only while an ignited blade is held, saved in player modData as `PS_cutting`).
+- **Fighting style** (`shared/PhotonSword/PS_Style.lua`): the sword's style on Style Framework, `photonsword`
+  (moved here from the old `StyleFrameworkPhotonSword` patch on 2026-11-25). An ignited sword in both hands swings
+  through a chain of three cuts; with heavy attacks on (Caps Lock), each click fires the next of three heavies
+  (slam, cleave, thrust) for 0.10 endurance and 0.005 fatigue. The moves are our own AnimSet nodes
+  (`42/media/AnimSets/player/melee/2handed/PSStyle*.xml`, written by `tools/gen_style_animsets.py`: re-run it after
+  changing its `MOVES`) naming the game's katana clips as stand-ins. Our own heavy clips
+  (`tools/anim/make_style_heavy.py`) are set aside until their grip holds steady. `PhotonSword.styleTrace = true` prints each swing.
+- **Cutting**: a heavy swing of an ignited blade (Style Framework's heavy attacks: Caps Lock turns them on and off)
+  cuts through what stands in front (`shared/PhotonSword/PS_Cut.lua`). The swing runs the `ps:cut` effect from the
+  player's client; the server (or single player) checks the blade is held and lit, and calls Style Framework's
+  `SF.strikeEnvironment` with the Cut options as its rules: one door, window, wall or fence on each edge faced, then
+  one object and the vegetation in the square in front. Removal is vanilla's sledgehammer code with its break
+  sounds, objects it refuses are skipped, map objects follow their category's option, and anything player-built
+  (`IsoThumpable`) follows Destroy Player-Built Objects. Cut Effect: Set on Fire lights the far side of an edge or
+  the square in front, never the player's own. Other players' safehouses are never cut, and Style Framework's
+  effects allow at most 8 per 250 ms per player. (Until 2026-11-25 cutting had its own Toggle Cutting hotkey and
+  `cut` command; both are gone.)
 - **No blood**: `shared/PhotonSword/PS_NoBlood.lua` resets a held ignited blade's blood level to 0
   on each player update, since vanilla bloodies any weapon that hits and has no script switch.
 - **Sound** (`media/scripts/sounds_photonsword.txt`): ignite, extinguish, three swing variants, two
@@ -204,14 +201,26 @@ The basics are implemented but **not yet tested in-game**.
   Adding a color means adding it to `PALETTE` in `gen_models.py`, `PS.BLADE_COLORS`/`PS.COLORS`
   in `PS_Core.lua`, and a `PhotonCrystal_<Color>` item (with its `ItemName` translation).
 - **Stance** (`client/PhotonSword/PS_Stance.lua`, `media/AnimSets/player/*/PS_*.xml`,
-  `common/media/anims_X/PS/`): an ignited sword held in both hands gets the mod's own idle, walk,
+  `common/media/anims_X/PS/`): an ignited sword in hand (it rests in the main hand, its rest pose `photonsword.rest` playing `PS_Rest`, and sneaking its sneak pose `photonsword.sneak` playing `PS_RestSneak`, through Style Framework, which moves it to both
+  hands to aim, swing two-handed or guard) gets the mod's own idle, walk,
   and aim animations, over vanilla's two-handed ones. They read only the mod's variables
   (`PSHolding`, `PSGuard`, `PSBeckon`, `PSParry`, `PSHiltBeckon`, `PSWalking`, `PSFemale`), set for local players
   every update and for remote ones every few ticks. Another mod whose own animation takes the sword
   over adds a yield (`PS.addStanceYield(fn)` in `PS_Core.lua`): while `fn(playerObj)` is true the
   stance stays out, the ready stance doesn't guard against gunfire, and running doesn't put the
-  blade out. Photon Sword Forms yields for its block, and whenever the ignited sword is held with no
-  Form enabled, so the sword behaves as the game's default two-handed katana.
+  blade out.
+- **Guard** (Style Framework's Guard key, Tab by default, held): the guard is Photon Sword's block ability on Style
+  Framework, **Photon Guard** (`photonsword_guard`, class `"block"`, `PS_Deflect.lua`): never in a slot or the
+  Abilities lists, taken by the framework's guard for an ignited sword over its own block (`auto` 10) unless the
+  player picked another block ability for the guard (Awakened's Ward, the framework's Block; `SFDevKit.guardAbility`
+  for now, the Styles page next), in which case the sword neither deflects nor parries while that guard is up
+  (`PS.guardPickedElse`). With Photon Guard the sword deflects as in the ready stance, and the
+  character holds Style Framework's guard pose for the sword standing or walking (the walk nodes play the block
+  baked over the game's walk), without aiming. Photon Sword's
+  style gives the sword its center block (`photonsword.block`: `PSF_Block`, both hands on the hilt in front of the
+  body and the blade straight up, `tools/anim/make_block.py`; nodes
+  `AnimSets/player/idle/PSGuardPose.xml` and `PSGuardPoseWalk.xml` in the walk-speed folders, the walk clip
+  `PS_GuardWalk` by `tools/anim/make_guard_walk.py`); another pose can be picked for it on the Styles page.
 - **Ready stance**: aiming with the ignited sword (standing or strafing) plays `PS_Ready`, a relaxed two-handed ready guard after Obi-Wan Kenobi's: a wide
   stance on bent knees, left foot forward, shoulders square; both fists on the hilt low, the pommel a few inches in front of the sword hip (the sword,
   back hand at the bottom toward the pommel, its elbow out to the side, the off, fore hand above it,
@@ -223,15 +232,17 @@ The basics are implemented but **not yet tested in-game**.
   rolls for the players it animates, so in multiplayer others may see it at a different moment).
   Aiming an extinguished hilt (vanilla's one-handed aim) gets the same beckon with the free off hand
   (`PS_AimBeckon`, `PSHiltBeckon`).
-  When the ready stance's guard blocks a photon sword's strike, it parries (`PS_Parry`, 0.9 s): both
+  When the ready stance's guard blocks a melee strike (any melee weapon's), it parries (`PS_Parry`, 0.9 s): both
   hands sweep the sword up into a high cross-guard in front of the face, the blade across the body
   with its edge out; the blow drives the guard back toward the face and the body rocks back and sinks
   into the knees, feet planted; then the guard pushes back out and settles into the ready stance.
   Each client that shows the block (the "Blocked" text and spark) notes it (`PS.noteParry`), and
   `PS_Stance.lua` sets `PSParry` while the clip plays. An NPC whose photon sword blocks a strike
-  (the patch mods) plays the same parry, through the zombie `bumped` state: `PS.playNpcParry` sets
-  its BumpType to `PSParry` (the `zombie/bumped/PS_parry.xml` AnimSet), as Bandits plays its own
-  NPCs' actions; Project A-Life's patch plays it as an A-Life animation preset instead.
+  plays the same parry, a Style Framework NPC reaction (`PS.playNpcParry`, `PS.PARRY_REACTION`): on a
+  zombie body its BumpType becomes `PSParry` (the `zombie/bumped/PS_parry.xml` AnimSet), as Bandits
+  plays its own NPCs' actions; Project A-Life plays it as one of its animation presets; a survivor body
+  (Echoes of Humanity) would play hit reaction `PSParry` (`player/hitreaction/PS_SurvivorParry.xml`),
+  which is off (`PS.SURVIVOR_PARRY`).
   Walking in it plays `PS_ReadyWalk`: vanilla's aiming walk tips the pelvis forward, which pitched
   the stance's upper body to about 20 degrees, so the walking copy leans it back by a quarter.
 - **High guard** (`PS_Guard`, not played or shipped; the aim stance before `PS_Ready`, kept in `tools/anim/make_guard.py` to switch back
@@ -243,6 +254,9 @@ The basics are implemented but **not yet tested in-game**.
   off side. The off arm reaches ahead toward the target,
   elbow relaxed, palm up, beckoning (the fingers curl in twice, then rest open, over each
   2.6-second breath).
+- **Aiming stance**: registered with Style Framework as `photonsword.aim` (`PS_Ready` / `PS_ReadyWalk`, via
+  `PS_Style.lua` and `PS_Stance.lua`), so it appears in the Styles tab's **Aiming Stance** section and plays cleanly
+  through Style Framework (`SFAimPose`, priority 85 with `SFDodging = false` so standing Dodge is never blocked).
 - **Rest stance**: not aiming, with the ignited sword, the player holds it in the sword
   hand only, the blade angled low (down, forward, and out from the leg) and the off hand free.
   Standing and sneaking idles (`PS_Rest`, `PS_RestSneak`) breathe like the guard, with the off
@@ -257,6 +271,71 @@ The basics are implemented but **not yet tested in-game**.
   vanilla's one-handed run with the hilt; when the run ends the blade relights in its color. A
   sword lit again by hand mid-run stays lit, one put away mid-run isn't relit, and an empty battery
   doesn't relight. The Extinguish While Running sandbox option (on) turns it off.
+- **Sneaking** (the same file): sneaking without aiming with a lit sword puts it out the same way,
+  so its glow and hum don't give the player away, and it relights when they aim or stop sneaking.
+  The Extinguish While Sneaking sandbox option (on) turns it off; with it off, the lit blade sneaks
+  in its sneak pose (`photonsword.sneak`). `PS.toggleTrace = true` logs each automatic toggle.
+- **Photon powers** (`shared/PhotonSword/PS_Powers.lua`, `shared/PhotonSword/PS_PowersMore.lua`,
+  `shared/PhotonSword/PS_PowerMoves.lua`, `client/PhotonSword/PS_PowerShow.lua`): Style Framework abilities in their
+  own group ("Photon Sword: Powers" in the Abilities picker), slotted and cast like any other, costing endurance only.
+  A sword in hand isn't needed (except Blade Throw). No light or dark side. Their sandbox section is Photon Powers.
+  Includes 11 Blender-authored `.x` animations (`PS_ForcePush`, `PS_ForcePull`, `PS_ForceThrow`, `PS_ForceGrip`,
+  `PS_ForceMeditate`, `PS_ForceStorm`, `PS_ForceMind`, `PS_ForceSurge`, `PS_ForceLeap`, `PS_ForceChoked`,
+  `PS_ForceCower`) wired via `tools/gen_power_animsets.py`. (Reflect was removed as redundant with Photon Guard.)
+  - **Holos** (`scripts/item_photonsword_holos.txt`, icons from `tools/gen_art.py`): each teaches one power, read
+    with the game's Read action like a recipe magazine (`LearnedRecipes = PS_Power_<Name>`, saved and synced by the
+    game). Rare among Japanese weapons, antiques, electronics and junk crates, thinned by Holo Spawn Chance. Photon
+    Powers: Known by Everyone (off by default) skips them.
+  - **Push**: a 90 degree cone of force the way you face, 4 tiles, drawn as concentric ground-plane water ripples.
+    Every zombie and NPC in it and in sight (never through a wall, never a player) is thrown 3 tiles past the reach
+    and staggered (`SF.charactersInArea`, `SF.push`). Heavy: a quarter farther, a third wider, half as far again,
+    everyone knocked down (`SF.knockDown`, each NPC mod's way), and closed windows smashed and closed doors battered
+    in the cone. 12% endurance, 8 s.
+  - **Pull**: the item under the cursor (8 tiles, in sight) flies to you as a native B42 3D item (`Render3DItem`) and
+    is equipped on arrival (auto-igniting unlit charged crystal-fitted Photon Sword hilts): one on the floor (10 weight
+    at most), or what a zombie or NPC holds. Against a grip it may fail: 30% plus 7% a Nimble level (heavy +20%, 95%
+    at most). Taking it is Style Framework's `SF.disarm`, shared by every NPC mod (Bandits' brain forgets the weapon
+    so it isn't made again). Never from a player. 8% endurance, 4 s.
+  - **Blade Throw**: requires an ignited Photon Sword; unequips the sword during flight, spins the real 3D ignited
+    blade out and back (`Render3DItem`), strikes the first zombie or NPC in its way for its own damage (`SF.hitNpc`),
+    and re-equips on return; walls stop it. Heavy: half as hard again, through up to three. It wears as a hit would.
+    10% endurance, 6 s.
+  - **Grip** (channelled: Style Framework's `SF_Channels.lua`): locks onto the zombie or NPC under the cursor (with
+    near-point and 65° forward-cone fallback via `PS.findGripTarget`, 6 tiles, in sight), lifts and chokes them
+    (`PSGripped = true` → `PS_ForceChoked` at priority 300 / condition priority 280 across player and all zombie/A-Life
+    shell states) and holds them in place (`frozen`) for as long as you keep it up: 5% endurance to take hold, 6% a
+    second after, 8 s at most. An NPC is choked too (4% of its health a second, `SF.damageNpc`, each mod's way, shown
+    on every client); a zombie, which doesn't breathe, is only held. It ends when you use it again, move, run out of
+    endurance, or it leaves your reach or sight. Heavy: chokes twice as hard, 9% a second, and throws it 3 tiles and
+    knocks it down when you let go. 15 s.
+  - **Meditate** (channelled): standing still, holds the meditation pose until the channel ends, easing stress, panic
+    and unhappiness (2% of each a second) and restoring endurance (1% a second), up to 60 s. Free. A zombie or a
+    fighting NPC within 5 tiles in sight won't let it begin and breaks it. 30 s.
+  - **Further powers** (`shared/PhotonSword/PS_PowersMore.lua`), each from its holo, each with its sandbox options.
+    Powers of the mind never touch zombies (nothing left in them), and none touch a real player.
+    - **Leap**: 140 ms takeoff crouch followed by an airborne vertical jump arc (`PS_ForceLeap`) to the aim, up to 5
+      tiles, over fences and low walls, never through a wall (`SF.reachPoint`). Heavy: 7.5 tiles, and whoever is
+      beside you when you land is knocked down.
+    - **Rush** (channelled): 0.5 s focus cast (broken by movement) with an overhead cast bar transitioning into a
+      remaining-time bar and speed trails; while you move, 3 tiles a second more, never into anything; 8% endurance a
+      second, 6 s at most, 0 s cooldown. Use it again to stop.
+    - **Suggestion** (mind): the NPC at the cursor (with near-point and 65° forward-cone fallback via
+      `PS.findTargetNpc`) is calm for 30 s (its blows do nothing; Bandits not hostile). Heavy: every NPC within 6
+      tiles.
+    - **Sense**: zombies and NPCs within 20 tiles outlined through walls (solid, non-blinking) for 300 s default,
+      scaled by Tracking skill (matching Awakened Sense).
+    - **Storm**: lightning to the zombie or NPC at the cursor, arcing to up to 4 in all (3 tiles a leap): each hurt
+      (0.5, or 10% of an NPC's health), zombies staggered, NPCs stunned a second. Drawn as flickering lightning
+      (`PS_Spark.png`). Heavy: harder, two more.
+    - **Drain** (never a zombie): the NPC at the cursor (with `PS.findTargetNpc` fallback) loses 15% health, giving
+      you 15 health (heavy 25 and 25).
+    - **Fear** (mind): every NPC within 6 tiles in sight flees you for 8 s (Style Framework's `fleeing`: A-Life NPCs
+      play their native `surrender` animation; EoH NPCs play `PS_ForceCower`).
+  - In game: `PSTest.run("powers")`; `PSDevKit.holos()` gives a holo of each, `PSDevKit.learnPowers()` learns them
+    all, `PSDevKit.spawnNpc()` brings a friendly A-Life NPC, `PSDevKit.setup()` learns them all and lowers your
+    health (for Drain), spawning an NPC if none is near. `SFDevKit.testAll()` (Style Framework's dev kit) runs these
+    tests and Awakened's, then the setups. The power tests want open ground ahead, and the NPC ones the nearest
+    NPC in sight (they skip, saying so, otherwise). Offline: `lua5.1 tests/offline.lua` (223 checks).
 - **Deflecting bullets** (`shared/PhotonSword/PS_Deflect.lua`, `client/PhotonSword/PS_DeflectShow.lua`):
   with the guard up (the ready stance: aiming the ignited sword in both hands) and the shooter in
   front of it (within about 75 degrees either side), a bullet has a chance to be turned back on
@@ -265,98 +344,65 @@ The basics are implemented but **not yet tested in-game**.
   options). Nothing drains. The defender hears the blade's hit spark and sees "Deflected" (the
   Deflect Spark Sound and Show Deflect Text mod options).
   - **Guard hooks**: another mod can change what the guard is by replacing `PS.guardUp`,
-    `PS.guardFacing`, `PS.guardSkill`, `PS.guardDrain`, `PS.drainGuard`, and `PS.guardPays`. Photon
-    Sword Forms makes it a Form's Martial Arts Core block, with mastery and Martial Arts for skill and
-    Core's guard meter to drain (one the meter can't pay for breaks the guard and the shot lands).
+    `PS.guardFacing`, `PS.guardSkill`, `PS.guardDrain`, `PS.drainGuard`, and `PS.guardPays`. A guard with a
+    meter to drain (`PS.guardPays`) breaks when the meter can't pay, and the shot lands.
   - **Shotguns** (Soak options): a spread is too wide to send back, so the guard soaks part of the blast
     instead: 10% of its damage with no skill, sliding up to 50% at full skill, and at full skill
     there's also a 60% chance it takes the whole blast ("Blocked"; otherwise "Absorbed N%"). With a
-    guard meter (Photon Sword Forms), it pays that share of the drain, or the guard breaks and the
+    guard meter (the hooks above), it pays that share of the drain, or the guard breaks and the
     blast lands in full. Nothing goes back to
     the shooter. Vanilla's pellets each hit separately, so each is stopped with the soaked share's
     chance (the blast's damage drops by that share on average); Bandits lands a blast as one hit, so
     the hit lands and the soaked share of what each body part lost is given back.
-  - **Other players' guns** (multiplayer): the server decides from `OnWeaponHitCharacter`. It cancels the bullet's damage,
-    gives the shooter a bullet wound (synced with `sendDamage`), and tells every client to play the
-    spark. The shooting client may still show its own hit effect for a moment.
-  - **Blocking photon swords** (Block options): the raised guard also stops a photon sword's strike
-    from in front, another player's or an NPC's, by `PS.blockChance` (30% to 90% by guard skill), and
+  - **How hits arrive**: every hit comes through Style Framework's combat (`SF.addHitGuard`, its README's Combat
+    section), which catches the game's own hits (players, Echoes of Humanity, Knoxbound Survivors) and the NPC mods'
+    that wound players their own way (Project A-Life, Bandits). Photon Sword registers one guard, `PS.guardHit`
+    (`PS_Deflect.lua`): settled with authority it calls `PS.judgeShot` or `PS.judgeBlow`; on a client's own view of
+    an NPC's hit at its player, `PS.judgeLocalShot` or `PS.judgeLocalBlow`, which ask the server to settle the guard
+    with a `deflect` command. A deflected bullet gives a shooting player a bullet wound (synced with `sendDamage`),
+    and hits an NPC its own mod's way (`SF.hitNpc`: A-Life's own damage, Bandits' health sync). Every client is told
+    to play the spark.
+  - **Parrying melee strikes** (Block options): the raised guard also stops a melee weapon's strike (any melee
+    weapon, a photon sword's or not, since 2026-11-27) from in front, another player's or an NPC's, by `PS.blockChance` (30% to 90% by guard skill), and
     pays `PS.guardDrain` like a deflection. It shows "Blocked" and the spark. Players' strikes on
     players are settled on the server (or in single player) from `OnWeaponHitCharacter`; NPCs'
-    strikes come in from the patch mods through `PS.judgeBlow` (where the guard is settled) and
-    `PS.judgeLocalBlow` (a client asking the server with a `deflect` command). Photon Sword Forms
-    makes a Form's block always hold while the meter pays, and leaves player-on-player strikes to
-    Martial Arts Core's own block (`PS.meleeGuardHandled`). An NPC holding a lit photon sword, on its
-    feet and facing the player, blocks a player's photon sword strike at NPC Block Chance
-    (`PS.npcBlocks`, one roll per strike, with the spark at the NPC); a vanilla hit is avoided on
-    the attacker's client, and Project A-Life's own hit weighing asks the same roll. NPCs' sword
-    strikes at each other are blocked the same way at NPC vs NPC Block Chance (20%), from the patch
-    mods (`PSB_Duel.lua`, `PSA_Duel.lua`); a block the server settles is sent to clients as an
-    `npcBlock` command for the spark.
-  - **NPC mods** are covered by patch mods in this repo, which also arm their NPCs with photon
-    swords. Both keep the same features ([NPC patch feature set](docs/NPC_PATCHES.md)).
-  - **Bandits**: covered by a separate patch mod in this repo, **Photon Sword - Bandits**
-    (`PhotonSwordBandits/`, id `PhotonSwordBandits`). Bandits shoot on the client that runs
-    them, through `PlayerDamageModel.BulletHit`, which the patch (`client/PhotonSwordBandits/PSB_Deflect.lua`)
-    wraps. For a local player, that client rolls (`PS.judgeLocalShot`). It then hits the bandit back
-    with the weapon, syncing the bandit's health the way Bandits does, or soaks a blast. In multiplayer
-    it sends a `deflect` command so the server settles the guard (drains a Form's meter or breaks its guard).
-    A bandit's sword strike goes through `PlayerDamageModel.MeleeHit`, also wrapped, into
-    `PS.judgeLocalBlow`; a blocked strike deals nothing, and Bandits' pain cry and splash after it
-    are muted.
-  - **Project A-Life**: covered by a separate patch mod in this repo, **Photon Sword - Project A-Life**
-    (`PhotonSwordALife/`, id `PhotonSwordALife`). A-Life's NPCs don't shoot through the
-    game's weapon hits, so `OnWeaponHitCharacter` never sees them. Every way A-Life wounds a player
-    ends in `ProjectALife.Wounds.damagePlayer`, so the patch (`server/PhotonSwordALife/PSA_Deflect.lua`)
-    wraps it. It also wraps the three callers that lead there (`Combat.resolveAttack`,
-    `ModuleGunner.grazePlayer` and `Executor.woundPlayer`) to note who fired. It then calls
-    `PS.judgeShot` for the roll and the guard. A stopped shot reports itself as landed, so
-    A-Life doesn't apply its flat fallback damage, and its pain cry is muted. A soaked blast gives
-    back its share through `PS.soak`. A deflected bullet hits the NPC through A-Life's own
-    `HumanDamage.apply`. It runs in single player or on the server, and logs which hooks it
-    installed. An NPC's sword strike lands through the same calls and meets the guard through
-    `PS.judgeBlow`. A player's strike on an A-Life NPC is weighed by A-Life itself
-    (`AIFence`'s `Fence.weighBlow`); `shared/PhotonSwordALife/PSA_Block.lua` wraps its
-    `Fence.shield` so the NPC's sword block counts like armor that stopped the blow.
-  - **Echoes of Humanity**: covered by **Photon Sword - Echoes of Humanity** (`PhotonSwordEoH/`,
-    id `PhotonSwordEoH`). EoH runs its NPCs, their bodies (survivors, `IsoSurvivor`) and their fights
-    in Java, loaded by Faded's Java Loader (FJL), so no Lua sees its hits. It does land every NPC
-    attack (melee and ranged) and every player hit on its NPCs through the game's
-    `IsoGameCharacter.Hit`, so the patch carries a small FJL plugin (`PhotonSwordEoH/java/`, built
-    by `tools/build_java.sh` with a JDK 25 into `42/java/PhotonSwordEoH-<version>.jar`) whose mixin
-    on `Hit` asks `PhotonSwordEoHHooks.beforeHit` (`server/PhotonSwordEoH/PSE_Hooks.lua`) before any
-    hit with a survivor on either side. Returning a number settles the hit with that damage; EoH
-    takes 0 as a hit that did nothing. The hook calls `PS.judgeShot`, `PS.judgeBlow` and
-    `PS.npcBlocks` as the other patches do. FJL can't apply a mixin to another plugin's classes (it
-    looks for targets in the game jar and the plugin's own), so the plugin touches only the game's
-    `Hit`. EoH NPCs are recognised in Lua by the `EchoesOfHumanity.Npc.InstanceId` in their mod
-    data (`PSE_Core.lua`). FJL picks Java mods at launch, so a changed jar needs a game restart.
-  Players usually run one NPC mod at a time. With both, a bandit's sword blocks an A-Life NPC's
-  strike, but an A-Life NPC's strike at a bandit can't be blocked (A-Life hits bandits as plain
-  zombies); both patch descriptions say so.
-  Both patches require only Photon Sword (and Bandits or Project A-Life), and work with Photon Sword
-  Forms too. `deploy.sh` deploys them alongside the mod.
-- **NPCs with photon swords**: each patch also arms its NPCs. An NPC with a melee weapon carries an
-  ignited photon sword at the patch's Photon Sword Chance (default 2%), rolled once per NPC, in a
-  color from its NPC Blade Color option. Bandits' patch wraps `Bandit.ApplyVisuals`, `Bandit.SetHands`,
-  `Bandit.UpdateItemsToSpawnAtDeath` and `BanditCompatibility.InstanceItem` (`PSB_Arms.lua`);
-  A-Life's wraps `ProfileHydrator.plan` and `apply` (`server/PhotonSwordALife/PSA_Arms.lua`) and keeps
-  the swords out of A-Life's mod loot scan (`PSA_ModLoot.lua`). EoH arms its NPCs in Java, so its
-  patch looks over them every 2 seconds instead (`PSE_Arms.lua`) and hands an armed NPC its sword
-  back if EoH swaps it for another melee weapon. Photon Sword supplies the shared parts in
-  `PS_Core.lua`: `PS.stableRoll` and `PS.npcBladeColor` for the roll and color, `PS.issueNpcBlade` to
-  ready a blade (damage multiplier, color), and `PS.forEachNpcHolder`, which finds every zombie
-  or survivor holding a photon sword (`PS.isNpcBody`). NPCs carry it dark and light it only for a fight: each patch reports when
-  its NPCs fight or close in (`PS.addNpcCombatSource`; `PSB_Combat.lua`, `PSA_Combat.lua`, `PSE_Combat.lua`), and
-  `client/PhotonSword/PS_NpcBlades.lua` swaps the held blade's model between the hilt and the lit
-  blade, with the ignite and extinguish sounds, putting it out 4 seconds after the fight. The item
-  stays the blade, so the NPC mod's AI and damage never change. The light, hum, and no-blood code
-  covers lit NPC blades (`PS.forEachNpcWielder`).
-  `PS_PowerDrain.lua` fits a 20-60% battery to a batteryless blade a player picks up. The features
-  both patches must keep are in [NPC patch feature set](docs/NPC_PATCHES.md).
+    strikes come in through Style Framework's combat, as above. Another mod can settle
+    player-on-player strikes with its own block (`PS.meleeGuardHandled`). An NPC holding a lit photon sword, on its
+    feet and facing the player, blocks a player's melee strike at NPC Block Chance
+    (`PS.npcBlocks`, one roll per strike, with the spark at the NPC), through the same guard: a vanilla hit
+    is avoided on the attacker's client, and Project A-Life's own hit weighing asks it too. NPCs' sword
+    strikes at each other are blocked the same way at NPC vs NPC Block Chance (20%), through the same guard
+    (Style Framework catches them: A-Life's `HumanDamage.shielded`, Bandits' `Smack.onWorking`, EoH's `Hit`); a
+    block the server settles is sent to clients as an `npcBlock` command for the spark.
+  - **NPC mods**: everything particular to an NPC mod is Style Framework's (its README's Combat and NPCs sections;
+    `SF_NpcEchoes.lua`, `SF_NpcALife.lua`, `SF_NpcBandits.lua`): catching hits for the guard, finding and
+    identifying NPCs (EoH's bodies, which sit outside the cell's survivor list, included), telling when they fight,
+    arming them, and playing their reactions. Photon Sword registers only its own rules, in
+    `shared/PhotonSword/PS_NpcArms.lua`. See [Photon Sword and NPCs](docs/NPCS.md) for each NPC mod.
+    Echoes of Humanity's NPCs show a block with spark and sound only: their parry, a survivor's hit reaction
+    (`PS_SurvivorParry`), never showed reliably in game, so it's off (`PS.SURVIVOR_PARRY = false`). EoH's NPCs have
+    a sound emitter class Lua can't call, so Photon Sword plays their block sound and hum from a world emitter at
+    the NPC (`PS.soundEmitter`, `PS.playSoundAt`).
+  Players usually run one NPC mod at a time. With both, a bandit's sword blocks an A-Life NPC's strike, but an
+  A-Life NPC's strike at a bandit can't be blocked (A-Life hits bandits as plain zombies).
+- **NPCs with photon swords**: an NPC from any of those mods with a melee weapon carries an ignited photon sword at
+  **NPC Photon Sword Chance** (`PhotonSword.NpcSpawnChance`, default 2%), rolled once per NPC from its id, in a
+  color from **NPC Blade Color** (`PhotonSword.NpcBladeColor`): one setting for every NPC mod, in the sandbox
+  page's NPCs section. `PS_NpcArms.lua` registers it with Style Framework (`SF.addNpcWeapon`), which arms each mod's
+  NPCs its own way (A-Life's loadout, Bandits' brain, a look over EoH's NPCs every 2 seconds) and passes every
+  sword the mod makes through `PS.issueNpcBlade` (damage multiplier, color), and keeps both types out of A-Life's
+  mod loot scan. `PS.forEachNpcHolder` finds every body holding a photon sword (through `SF.forEachBody`). NPCs
+  carry it dark and light it only for a fight (`SF.npcInCombat`): `client/PhotonSword/PS_NpcBlades.lua` swaps the
+  held blade's model between the hilt and the lit blade, with the ignite and extinguish sounds, putting it out 4
+  seconds after the fight. The item stays the blade, so the NPC mod's AI and damage never change. The light, hum,
+  and no-blood code covers lit NPC blades (`PS.forEachNpcWielder`). An NPC that dies holding one goes dark at once, model
+  and all (`OnCharacterDeath`, before the corpse is made), and since the model is saved with the item, a real
+  player who equips an ignited blade showing another model gets its lit one back (`PS.catchUpHeldModel`,
+  `shared/PhotonSword/PS_BladeModel.lua`, on `OnEquipPrimary`). `PS_PowerDrain.lua` fits a 20-60% battery to a
+  batteryless blade a player picks up.
 - **Dev kit**: see [Development notes](#development-notes).
-- **Placeholders**: equip and unequip sounds still borrow vanilla Katana's. Other constants live
-  in `shared/PhotonSword/PS_Core.lua`.
+- **Sounds**: equip and unequip intentionally use vanilla Katana sounds; blade ignite, hum, swing, hit, and deflect
+  use Photon Sword's custom audio. Other constants live in `shared/PhotonSword/PS_Core.lua`.
 
 ## Built with
 
@@ -377,9 +423,7 @@ The basics are implemented but **not yet tested in-game**.
   `gen_sounds.py`.
 - Pillow 12.1 draws the textures and icons, and `gen_art.py` paints every mod's Workshop preview
   (256x256), mod list poster (256x256), and icon (32x32): a stylized ignited sword built from the
-  hilt model's profile and paint. Each mod has its own blade color and emblem: Photon Sword blue,
-  Forms purple in an enso (its slash trail), the A-Life patch green over a heartbeat the blade
-  spikes, the Bandits patch red before a masked bandit. The previews carry the mod's title.
+  hilt model's profile and paint. Photon Sword's is blue. The previews carry the mod's title.
 - FFmpeg 8.0 with libvorbis encodes the Ogg sound effects.
 - Blender 5.0 previews the generated meshes (`gen_models.py --preview` writes OBJs).
 - `tools/anim/` authors the stance clips from vanilla's animations (NumPy; `xfile.py` reads and
@@ -405,7 +449,8 @@ The basics are implemented but **not yet tested in-game**.
 Clips must live under `common/`: the game skips a mod's `42/media/anims_X` entirely unless
 `common/media/anims_X` exists (`ModelManager.loadHumanAnimations`). Each tool reads vanilla's clips
 from the installed game (`--pz` to point elsewhere) and writes to `common/media/anims_X/PS/`.
-Photon Sword Forms' `make_block.py` and `make_dodge.py` import `xfile` and `animlib` too.
+`make_block.py` imports `xfile` and `animlib` too (with `--parry DIR` it also writes `PSF_BlockParry.x`, Forms'
+block parry, kept for a guard parry of our own).
 
 - `tools/anim/make_ready.py` builds `PS_Ready.x` from vanilla's two-handed aim (`Bob_IdleAimBat`,
   left foot forward), spreading the feet by `WIDEN`, sinking the body by `CROUCH`, and turning the
@@ -465,7 +510,8 @@ Photon Sword Forms' `make_block.py` and `make_dodge.py` import `xfile` and `anim
 - `blender -b --python tools/anim/render.py -- CLIP.x OUT --blade y` renders any clip's first
   frame to `OUT_front/side/three/quarter.png` with a stand-in blade, so a pose can be checked without
   the game. `--prop PhotonSword_Hilt.x --zoom` draws the real hilt instead, close up, to check
-  that it sits in the fist. `tools/anim/xfile.py` reads and writes the text `.x` format. The tools need `numpy`.
+  that it sits in the fist. `pzanim` (pz_modtools' `.x` library, in `tools/common/`) reads and writes the text `.x`
+  format; `tools/anim/animlib.py` builds on it. The tools need `numpy`.
 - `tools/gen_animsets.py` rewrites the stance AnimSets from its `STANCES`, `WALKS`, and `STATES`
   tables. Re-run it after changing them.
 
@@ -481,24 +527,37 @@ Known gaps:
 
 ## Development notes
 
-- **Deploy and dev kit.** `./deploy.sh` copies the mod, Photon Sword Forms, and both patch mods into
-  `~/Zomboid/mods`, plus the dev kits (`dev/PS_DevKit.lua` and `dev/PSF_DevKit.lua`, outside the mod folder so it never ships);
+- **Deploy and dev kit.** `./deploy.sh` copies the mod into
+  `~/Zomboid/mods`, plus the dev kit (`dev/PS_DevKit.lua`, outside the mod folder so it never ships;
+  Photon Sword's also carries the NPC mods' kits and suites, `dev/PSA_*`, `PSB_*` and `PSE_*`, each inert without its NPC mod);
   `./deploy.sh --release` leaves the kits out. Each character gets the kit once on spawn: a charged,
   ignited photon sword in both hands, two spare batteries, and Long Blade 10 (the guard skill for
   deflecting gunfire). Change its `KIT` table to adjust it, bump `KIT.version` to give it again to
   existing characters, or run `PSDevKit.give(getPlayer())` in the debug Lua console. Single player
-  only. Photon Sword Forms' kit adds the Forms and Martial Arts.
+  only.
 - **Echoes of Humanity** (`dev/PSE_DevKit.lua`): `PSEDevKit.spawn()` spawns a hostile EoH raider with a
   lit photon sword 3 tiles east of you, and `PSEDevKit.duel()` two from rival factions (Bone Orchard,
   Rangers) either side of you, to watch NPC-vs-NPC blocks. They're EoH definitions the kit registers
   (`photonsword.dev.*`, katana loadout) and spawns through EoH's own API; a refusal prints EoH's reason.
-  `PSEDevKit.status()` says how often the Java
-  plugin has called the Lua hook (0 after a fight means it isn't loaded: check
-  `~/Zomboid/FadedJavaLoader/logs/fjl-latest.log` for `dusteh.photonswordeoh`), and how many EoH NPCs
+  `PSEDevKit.status()` says how often Photon Sword's guard has run (`PS.guardCalls`; 0 after a fight means
+  Style Framework's combat isn't reaching it: look for `[StyleFramework]` lines in `console.txt`), and how many EoH NPCs
   are loaded and armed. `PSEDevKit.arm()` gives the nearest EoH NPC a photon sword,
   `PSEDevKit.strike()` hits it with your held weapon through the game's `Hit` (as a real hit, so the
-  hook runs), and `PSEDevKit.alwaysBlock()` sets the NPC block chances to 100% until
+  guard runs), and `PSEDevKit.alwaysBlock()` sets the NPC block chances to 100% until
   `PSEDevKit.clear()`.
+  The parry: `PSEDevKit.parryDemo()` spawns a calm EoH civilian with a lit photon sword 2 tiles east
+  (`PSEDevKit.calm()`, reused while it's loaded, since EoH has no despawn) and, every 6 s for four
+  rounds, lands a photon sword strike of yours on it through `Hit` (`PSEDevKit.blockStrike`: the NPC
+  faces you, block chance 100%), so the whole path runs and it blocks and parries; each round says how
+  the parry ended. `PSEDevKit.parry()` plays the parry alone on the nearest EoH NPC. It plays the survivor parry
+  directly, though Photon Sword's own is off (`PS.SURVIVOR_PARRY`). The outcome is
+  Style Framework's report (`SF.onNpcReactionEnd`), timed in game ticks so a pause doesn't count: *played*
+  (the node cleared the reaction at the clip's end, about 0.9 s in), *replaced* (another hit reaction
+  took over first), or *stuck* (the backstop cleared it: the node didn't play), and whether the NPC
+  reached the `hitreaction` state. The suite (`dev/PSE_DevKitTest.lua`, `PSTest.run("echoes")`)
+  checks the same on that NPC, that EoH NPCs are found at all, and the multiplayer split with the
+  network sides stubbed: a server leaves the parry to its clients, a client plays the reaction Style Framework
+  relays.
 - **A-Life duel** (`dev/PSA_DevKit.lua`): `PSDevKit.duel()` in the debug Lua console spawns two
   A-Life NPCs a few tiles either side of you, hostile to each other and neutral to you, each with
   only a lit photon sword (blue and red), so they fight at once. It uses A-Life's own spawner with
@@ -507,14 +566,17 @@ Known gaps:
   them; `PSDevKit.endDuel()` removes them from A-Life's registry (as its admin squad delete does), so
   A-Life doesn't restore them, and `PSDevKit.duelActorCount()` says how many it still has.
 - **In-game tests** (`dev/*_DevKitTest.lua`): `PSTest.run()` in the debug Lua console runs every
-  suite for the mods that are loaded (Photon Sword, Forms, A-Life, Bandits); `PSTest.run("forms")`
+  suite for the mods that are loaded (Photon Sword, Photon Powers, A-Life, Bandits, Echoes of Humanity); `PSTest.run("powers")`
   runs only suites whose name contains the text, and `PSTest.list()` lists them. Results print to
   the console, show over the player, and go to `Zomboid/Lua/PhotonSwordTests.log`. Tests run one
   at a time on `OnTick`, so they can wait on the game (an NPC blade lighting up, a battery draining
   over an in-game minute, the A-Life duel); the whole run takes a few minutes. They spawn docile
   zombies next to you, set sandbox options, stub the guard up, and undo all of it afterwards,
   healing you if a test hurt you. Run them in a test save, standing in the open. A new mod's suite
-  goes in `dev/` as another `*_DevKitTest.lua`, added to `deploy.sh`.
+  goes in `dev/` as another `*_DevKitTest.lua`, added to `deploy.sh`. `PSTest.run(filter, except)` leaves out
+  suites whose name contains `except`; `SFDevKit.testAll()` runs `PSTest.run(nil, "duel:")`, every suite but the
+  A-Life duels. Last run (2026-11-27): 55 passed, 0 failed; the skips are the survivor parry (off) and the NPC
+  powers when no NPC is in sight.
 - **Reference vanilla scripts.** Vanilla weapon definitions live in
   `~/.steam/steam/steamapps/common/ProjectZomboid/projectzomboid/media/scripts/generated/items/weapon.txt`.
   `item Katana` is the baseline for stats (`MinDamage`, `MaxDamage`, `MaxRange`,
@@ -526,10 +588,10 @@ Known gaps:
 - **Common pitfalls.** The `id` in `mod.info` must match whatever references the mod. Build 42
   needs both `42/` and `common/` folders. Lua syntax errors fail silently in-game, so check
   `console.txt`.
-- **Conventions** every mod and patch here follows (check new code against them):
-  - `mod.info`: `id` matches the folder; `require` and `loadModAfter` list every mod it depends on
-    or patches, in B42's form (`\ModId`, comma separated).
-  - Globals: only the mod's namespace tables (`PhotonSword`, `PhotonSwordForms`, the options tables,
+- **Conventions** every mod here follows (check new code against them):
+  - `mod.info`: `id` matches the folder; `require` and `loadModAfter` list every mod it depends on,
+    in B42's form (`\ModId`, comma separated).
+  - Globals: only the mod's namespace tables (`PhotonSword`, the options tables,
     and the `ISPhotonSword*` timed actions); everything else is `local`. Lua files live under a
     folder named for the mod (`client/PhotonSword/...`), so they can't shadow another mod's file of
     the same name.
@@ -558,37 +620,64 @@ only what ships into `releases/` (gitignored), so the generators, dev kits, and 
 Steam.
 
 1. **Bump versions.** Raise `modversion=` in the `42/mod.info` of each mod that changed, and
-   update its `workshop.txt` and `mod.info` descriptions to match. Add an entry for the new
-   version at the top of the `workshop.txt` Change Log (Photon Sword's is under Notes): a
-   `[b][YYYY-MM-DD] [VERSION][/b]` line with the release date, then a `[list]` of what changed,
-   written for players. Commit.
-2. **Build.** Run `./release.sh` (or `./release.sh PhotonSword PhotonSwordForms` for just some
-   mods). For each mod it checks what the uploader checks: a 256x256 `preview.png` of at most
+   update its `workshop.txt` and `mod.info` descriptions to match. The Workshop pages carry no
+   change log. Commit.
+2. **Build.** Run `./release.sh` (or `./release.sh PhotonSword`). For each mod it checks what the uploader checks: a 256x256 `preview.png` of at most
    1000KB (the limits in the uploader's own error messages), `Contents/` holding only `mods/<ID>`, both `42/` and `common/`, no
-   `id=0` (the uploader takes `0` for a real item id). It also checks that the Change Log's newest
-   entry is the `mod.info` version (it refuses to build otherwise), that the description fits
+   `id=0` (the uploader takes `0` for a real item id). It also checks that the description fits
    Steam's 8000 limit (counted strictly, as UTF-8 bytes with CRLF line breaks; it warns from
    7000), and the `mod.info` id, poster and
    icon, that no Python, Blender file, or dev kit is inside `Contents/`, and the syntax of every
    Lua (`luac5.1 -p`) and JSON file. It warns if the tree has uncommitted changes. If every check
    passes, it copies `workshop.txt`, `preview.png`, and `Contents/` (without `.gitkeep`) to
-   `releases/<ID>/`. Set `WORKSHOP_DIR` to build elsewhere.
-3. **Upload.** The game's uploader lists only folders in `~/Zomboid/Workshop/`, so copy each
-   `releases/<ID>` folder there (`cp -r releases/<ID> ~/Zomboid/Workshop/`). The next
-   `./deploy.sh` deletes it again, so sync its id (step 4) before deploying. Start the game with
-   Steam running. From the main menu, choose Workshop > Create and update items, pick the mod,
+   `releases/<ID>/`, and from there to `~/Zomboid/Workshop/<ID>/`, the only folder the game's
+   uploader lists. Set `WORKSHOP_DIR` to build elsewhere, and `UPLOAD_DIR` to copy somewhere
+   other than `~/Zomboid/Workshop` (`UPLOAD_DIR=` skips the copy).
+3. **Upload.** The next `./deploy.sh` deletes the copies in `~/Zomboid/Workshop/`, so upload and
+   sync the ids (step 4) before deploying. Start the game with Steam running. From the main menu, choose Workshop > Create and update items, pick the mod,
    and upload. Each `workshop.txt` sets
    `visibility=private`, so new items stay hidden until you change their visibility on Steam.
 4. **Record the item ids.** The first upload of a mod writes its new `id=` into the uploaded
-   `workshop.txt`. Copy that file back to `releases/<ID>/` (or set `WORKSHOP_DIR=~/Zomboid/Workshop`),
-   run `./release.sh --sync-ids` to copy each new id into the repo, then commit it, so later
-   uploads update the same item. Until you sync, `release.sh` keeps an id in `releases/` that the
-   repo lacks, so a rebuild doesn't create a duplicate item.
+   `workshop.txt` in `~/Zomboid/Workshop/<ID>/`. Run `./release.sh --sync-ids` to copy each new
+   id into the repo (it reads `releases/` and `~/Zomboid/Workshop/`), then commit it, so later
+   uploads update the same item. Until you sync, `release.sh` keeps an id in either folder that
+   the repo lacks, so a rebuild doesn't create a duplicate item.
 5. **Tag.** Tag the release commit (for example `git tag photonsword-v0.1.0`) and push it with
    the branch.
 
 Upload Photon Sword before the mods that require it. After the first upload, each mod's Workshop
 page can list the others as required items.
+
+### The original items (deprecation decided 2026-11-26; uploads still to do)
+
+Photon Sword now requires Style Framework, which would break every existing subscriber on update,
+so the Style Framework version goes out as a **new item**: `PhotonSword/workshop.txt` has no `id=`,
+and its first upload creates it. The four original items are frozen at their last releases and retired. Photon
+Sword Forms gets no new item: it was discontinued on 2026-11-27 (it can't run beside the current Photon Sword, nor
+with Senator's Martial Arms as it is), and its source left the repo (the tag keeps it). Its notice says so.
+
+| Item | Id | Last release (tag) |
+|---|---|---|
+| Photon Sword | 3839907069 | `photonsword-v0.4.1` |
+| Photon Sword Forms | 3839908379 | `photonswordforms-v0.1.2` |
+| Photon Sword - Project A-Life | 3839909813 | `photonswordalife-v0.1.2` |
+| Photon Sword - Bandits | 3839910332 | `photonswordbandits-v0.1.2` |
+
+In order:
+
+1. Release and upload the new Photon Sword (steps 1-4 above). Its id must be synced into the repo
+   before step 2: the notices link to it.
+2. Run `tools/deprecate_old_items.sh`. It rebuilds each original item from its tag under its old
+   id, with `[DEPRECATED]` before its title, a notice in its mod list description, and a Workshop
+   description cut to a notice (linking the new item), its heading, and its opening paragraph, in
+   `~/Zomboid/Workshop/<ID>_Deprecated/`.
+3. Upload each `<ID>_Deprecated` from the game's Workshop menu. Only the text changes: the mod is
+   byte-for-byte its last release.
+4. Run `tools/deprecate_old_items.sh --clean`. The game loads mods from `~/Zomboid/Workshop` too, so
+   a staged old Photon Sword left there sits beside the new one.
+
+Both generations have the mod id `PhotonSword`, so a player subscribed to an old item and the new one gets two mods
+with one id: the notices say to unsubscribe from the old (Forms' too, as it needs the old Photon Sword).
 
 ## Resources
 
@@ -614,11 +703,8 @@ What the mods take from elsewhere, and on what terms:
 
 | Content | Where it comes from | Terms |
 |---|---|---|
-| The stance, guard, parry, block, and dodge clips (`anims_X/PS/*.x`, `anims_X/PSF/*.x`) | Authored by `tools/anim/` from vanilla's animations; each file carries vanilla's character skeleton and mesh, as the game's own clips do | The Indie Stone's Terms (2.1, 2.2): non-commercial, with the credit above |
+| The stance, guard, parry, and block clips (`anims_X/PS/*.x`) | Authored by `tools/anim/` from vanilla's animations; each file carries vanilla's character skeleton and mesh, as the game's own clips do | The Indie Stone's Terms (2.1, 2.2): non-commercial, with the credit above |
 | AnimSets, scripts, and Lua patterned on vanilla's | Project Zomboid's `media/` | The Indie Stone's Terms (2.1) |
-| Form 1's attack clips | Senator's Martial Arms, loaded from Senator's mod (not copied) | Senator's |
-| Parts of Photon Sword Forms' Lua | Adapted from Senator's katana art ([Credits](docs/PhotonSwordForms.md#credits)) | Senator's |
-| Text on the Form manual textures | Rendered with the DejaVu fonts (not shipped) | [DejaVu license](https://dejavu-fonts.github.io/License.html) (free use, including in images) |
 | Sounds, models, textures, icons, and Workshop art | Generated from scratch by `tools/` | This repo's MIT License |
 
 The tools are run, not shipped: Python, NumPy (BSD), Pillow (MIT-CMU), FFmpeg with libvorbis
@@ -626,18 +712,24 @@ The tools are run, not shipped: Python, NumPy (BSD), Pillow (MIT-CMU), FFmpeg wi
 scripts here are MIT, which is GPL-compatible, and renders are unrestricted). No mod sells
 anything or asks for donations, as the Terms require.
 
+## Tooling
+
+`./deploy.sh`, `./release.sh` and `tools/common/check_mods.py` (checks every mod against the uploader's and loader's
+rules) run on the shared tooling from [pz_modtools](../../pz_modtools), which `tools/common/` links to: edit it there,
+never here.
+
 ## License
 
-Every mod in this repo (Photon Sword, Photon Sword Forms, and both patch mods) and its tools are
+The mod in this repo and its tools are
 released under the [MIT License](LICENSE). Copyright (c) 2026 Dustin Hittenmiller. The exceptions,
 which aren't this repo's to license, are listed under [Third-party content](#third-party-content):
 The Indie Stone's content in the animation clips (vanilla's skeleton, mesh, and the motion the
-clips are built from), and the parts of Photon Sword Forms' Lua adapted from Senator's Martial
-Arms.
+clips are built from). The discontinued Photon Sword Forms (tag `photonswordforms-v0.1.2`) adapted parts of
+Senator's Martial Arms' Lua, credited in its own docs there.
 
 
 ## Mod Links/IDS:
 - Photon Sword (3839907069): https://steamcommunity.com/sharedfiles/filedetails/?id=3839907069
-- Photon Sword Forms (3839908379): https://steamcommunity.com/sharedfiles/filedetails/?id=3839908379
+- Photon Sword Forms (3839908379, discontinued): https://steamcommunity.com/sharedfiles/filedetails/?id=3839908379
 - Photon Sword - Project A-Life (3839909813): https://steamcommunity.com/sharedfiles/filedetails/?id=3839909813
 - Photon Sword - Bandits (3839910332): https://steamcommunity.com/sharedfiles/filedetails/?id=3839910332

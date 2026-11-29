@@ -28,11 +28,11 @@ from pathlib import Path
 
 import numpy as np
 
-import xfile
+from animlib import xfile
 from animlib import (DEFAULT_PZ, BREATH_SECONDS, BREATH_KEYS, CHEST_DEGREES, SHOULDER_DEGREES, SINK,
                         Pose, _rodrigues, rotation_between, solve_leg, solve_limb, write)
 
-OUT = Path(__file__).resolve().parents[2] / "PhotonSword/Contents/mods/PhotonSword/common/media/anims_X/PS"
+OUT = Path(__file__).resolve().parents[2] / "PhotonSword/Contents/mods/PhotonSwordSF/common/media/anims_X/PS"
 ANIMS = "media/anims_X/Bob"
 GRIP_BASE = "Bob_IdleNoAim1Hand"   # the one-handed grip every clip holds the hilt with
 BLADE_LENGTH = 0.5                 # for the floor and leg checks (model units)

@@ -1,0 +1,277 @@
+VERSION = 1,
+
+option PhotonSword.BatteryLifeHours
+{type = double, min = 0, max = 168, default = 8, page = PhotonSword, translation = PhotonSword_BatteryLifeHours,}
+
+option PhotonSword.DamageMultiplier
+{type = double, min = 0.1, max = 5, default = 1, page = PhotonSword, translation = PhotonSword_DamageMultiplier,}
+
+option PhotonSword.ExtinguishWhileRunning
+{type = boolean, default = true, page = PhotonSword, translation = PhotonSword_ExtinguishWhileRunning,}
+
+option PhotonSword.ExtinguishWhileSneaking
+{type = boolean, default = true, page = PhotonSword, translation = PhotonSword_ExtinguishWhileSneaking,}
+
+option PhotonSword.CrystalSpawnChance
+{type = integer, min = 0, max = 100, default = 25, page = PhotonSword, translation = PhotonSword_CrystalSpawnChance,}
+
+option PhotonSword.CutDoorsAndWindows
+{type = boolean, default = true, page = PhotonSword, translation = PhotonSword_CutDoorsAndWindows,}
+
+option PhotonSword.CutWalls
+{type = boolean, default = false, page = PhotonSword, translation = PhotonSword_CutWalls,}
+
+option PhotonSword.CutVegetation
+{type = boolean, default = true, page = PhotonSword, translation = PhotonSword_CutVegetation,}
+
+option PhotonSword.CutWorldObjects
+{type = boolean, default = true, page = PhotonSword, translation = PhotonSword_CutWorldObjects,}
+
+option PhotonSword.CutPlayerBuilt
+{type = boolean, default = false, page = PhotonSword, translation = PhotonSword_CutPlayerBuilt,}
+
+option PhotonSword.CutEffect
+{type = enum, numValues = 2, default = 1, page = PhotonSword, translation = PhotonSword_CutEffect, valueTranslation = PhotonSword_CutEffect_Values,}
+
+option PhotonSword.DeflectBullets
+{type = boolean, default = true, page = PhotonSword, translation = PhotonSword_DeflectBullets,}
+
+option PhotonSword.DeflectChanceMin
+{type = integer, min = 0, max = 100, default = 10, page = PhotonSword, translation = PhotonSword_DeflectChanceMin,}
+
+option PhotonSword.DeflectChanceMax
+{type = integer, min = 0, max = 100, default = 80, page = PhotonSword, translation = PhotonSword_DeflectChanceMax,}
+
+option PhotonSword.DeflectStrikesBack
+{type = boolean, default = true, page = PhotonSword, translation = PhotonSword_DeflectStrikesBack,}
+
+option PhotonSword.SoakShotgunBlasts
+{type = boolean, default = true, page = PhotonSword, translation = PhotonSword_SoakShotgunBlasts,}
+
+option PhotonSword.SoakMin
+{type = integer, min = 0, max = 100, default = 10, page = PhotonSword, translation = PhotonSword_SoakMin,}
+
+option PhotonSword.SoakMax
+{type = integer, min = 0, max = 100, default = 50, page = PhotonSword, translation = PhotonSword_SoakMax,}
+
+option PhotonSword.SoakFullChance
+{type = integer, min = 0, max = 100, default = 60, page = PhotonSword, translation = PhotonSword_SoakFullChance,}
+
+option PhotonSword.BlockPhotonSwords
+{type = boolean, default = true, page = PhotonSword, translation = PhotonSword_BlockPhotonSwords,}
+
+option PhotonSword.BlockChanceMin
+{type = integer, min = 0, max = 100, default = 30, page = PhotonSword, translation = PhotonSword_BlockChanceMin,}
+
+option PhotonSword.BlockChanceMax
+{type = integer, min = 0, max = 100, default = 90, page = PhotonSword, translation = PhotonSword_BlockChanceMax,}
+
+option PhotonSword.NpcBlockChance
+{type = integer, min = 0, max = 100, default = 35, page = PhotonSword, translation = PhotonSword_NpcBlockChance,}
+
+option PhotonSword.NpcVsNpcBlockChance
+{type = integer, min = 0, max = 100, default = 20, page = PhotonSword, translation = PhotonSword_NpcVsNpcBlockChance,}
+
+option PhotonSword.NpcSpawnChance
+{type = integer, min = 0, max = 100, default = 2, page = PhotonSword, translation = PhotonSword_NpcSpawnChance,}
+
+option PhotonSword.NpcBladeColor
+{type = enum, numValues = 9, default = 1, page = PhotonSword, translation = PhotonSword_NpcBladeColor, valueTranslation = PhotonSword_NpcBladeColor_Values,}
+
+option PhotonSword.PowersKnown
+{type = boolean, default = false, page = PhotonSword, translation = PhotonSword_PowersKnown,}
+
+option PhotonSword.HoloSpawnChance
+{type = integer, min = 0, max = 100, default = 100, page = PhotonSword, translation = PhotonSword_HoloSpawnChance,}
+
+option PhotonSword.PullRange
+{type = double, min = 1, max = 20, default = 8, page = PhotonSword, translation = PhotonSword_PullRange,}
+
+option PhotonSword.PullMaxWeight
+{type = double, min = 0, max = 50, default = 10, page = PhotonSword, translation = PhotonSword_PullMaxWeight,}
+
+option PhotonSword.PullEndurance
+{type = double, min = 0, max = 1, default = 0.08, page = PhotonSword, translation = PhotonSword_PullEndurance,}
+
+option PhotonSword.PullCooldown
+{type = double, min = 0, max = 120, default = 4, page = PhotonSword, translation = PhotonSword_PullCooldown,}
+
+option PhotonSword.PullHeldChance
+{type = integer, min = 0, max = 100, default = 30, page = PhotonSword, translation = PhotonSword_PullHeldChance,}
+
+option PhotonSword.PullChancePerNimble
+{type = integer, min = 0, max = 20, default = 7, page = PhotonSword, translation = PhotonSword_PullChancePerNimble,}
+
+option PhotonSword.PullHeavyBonus
+{type = integer, min = 0, max = 100, default = 20, page = PhotonSword, translation = PhotonSword_PullHeavyBonus,}
+
+option PhotonSword.ThrowRange
+{type = double, min = 1, max = 20, default = 8, page = PhotonSword, translation = PhotonSword_ThrowRange,}
+
+option PhotonSword.ThrowDamage
+{type = double, min = 0, max = 10, default = 1.0, page = PhotonSword, translation = PhotonSword_ThrowDamage,}
+
+option PhotonSword.ThrowEndurance
+{type = double, min = 0, max = 1, default = 0.1, page = PhotonSword, translation = PhotonSword_ThrowEndurance,}
+
+option PhotonSword.ThrowCooldown
+{type = double, min = 0, max = 120, default = 6, page = PhotonSword, translation = PhotonSword_ThrowCooldown,}
+
+option PhotonSword.ThrowPierce
+{type = integer, min = 1, max = 10, default = 3, page = PhotonSword, translation = PhotonSword_ThrowPierce,}
+
+option PhotonSword.PushRange
+{type = double, min = 1, max = 10, default = 4, page = PhotonSword, translation = PhotonSword_PushRange,}
+
+option PhotonSword.PushAngle
+{type = integer, min = 30, max = 180, default = 90, page = PhotonSword, translation = PhotonSword_PushAngle,}
+
+option PhotonSword.PushTiles
+{type = double, min = 0, max = 8, default = 3, page = PhotonSword, translation = PhotonSword_PushTiles,}
+
+option PhotonSword.PushEndurance
+{type = double, min = 0, max = 1, default = 0.12, page = PhotonSword, translation = PhotonSword_PushEndurance,}
+
+option PhotonSword.PushCooldown
+{type = double, min = 0, max = 120, default = 8, page = PhotonSword, translation = PhotonSword_PushCooldown,}
+
+option PhotonSword.PushBreaksDoorsAndWindows
+{type = boolean, default = true, page = PhotonSword, translation = PhotonSword_PushBreaksDoorsAndWindows,}
+
+option PhotonSword.PushDoorDamage
+{type = integer, min = 0, max = 1000, default = 60, page = PhotonSword, translation = PhotonSword_PushDoorDamage,}
+
+option PhotonSword.GripRange
+{type = double, min = 1, max = 20, default = 6, page = PhotonSword, translation = PhotonSword_GripRange,}
+
+option PhotonSword.GripEndurance
+{type = double, min = 0, max = 1, default = 0.05, page = PhotonSword, translation = PhotonSword_GripEndurance,}
+
+option PhotonSword.GripEndurancePerSecond
+{type = double, min = 0, max = 1, default = 0.06, page = PhotonSword, translation = PhotonSword_GripEndurancePerSecond,}
+
+option PhotonSword.GripSeconds
+{type = double, min = 1, max = 60, default = 8, page = PhotonSword, translation = PhotonSword_GripSeconds,}
+
+option PhotonSword.GripCooldown
+{type = double, min = 0, max = 120, default = 15, page = PhotonSword, translation = PhotonSword_GripCooldown,}
+
+option PhotonSword.GripNpcDamage
+{type = double, min = 0, max = 100, default = 4, page = PhotonSword, translation = PhotonSword_GripNpcDamage,}
+
+option PhotonSword.GripThrowTiles
+{type = double, min = 0, max = 10, default = 3, page = PhotonSword, translation = PhotonSword_GripThrowTiles,}
+
+option PhotonSword.MeditateSeconds
+{type = double, min = 5, max = 600, default = 60, page = PhotonSword, translation = PhotonSword_MeditateSeconds,}
+
+option PhotonSword.MeditateCooldown
+{type = double, min = 0, max = 600, default = 30, page = PhotonSword, translation = PhotonSword_MeditateCooldown,}
+
+option PhotonSword.MeditateEndurancePerSecond
+{type = double, min = 0, max = 0.1, default = 0.01, page = PhotonSword, translation = PhotonSword_MeditateEndurancePerSecond,}
+
+option PhotonSword.MeditateCalmPerSecond
+{type = double, min = 0, max = 20, default = 2, page = PhotonSword, translation = PhotonSword_MeditateCalmPerSecond,}
+
+option PhotonSword.MeditateDisturbRadius
+{type = double, min = 0, max = 20, default = 5, page = PhotonSword, translation = PhotonSword_MeditateDisturbRadius,}
+
+option PhotonSword.LeapRange
+{type = double, min = 1, max = 12, default = 5, page = PhotonSword, translation = PhotonSword_LeapRange,}
+
+option PhotonSword.LeapEndurance
+{type = double, min = 0, max = 1, default = 0.1, page = PhotonSword, translation = PhotonSword_LeapEndurance,}
+
+option PhotonSword.LeapCooldown
+{type = double, min = 0, max = 600, default = 4, page = PhotonSword, translation = PhotonSword_LeapCooldown,}
+
+option PhotonSword.RushSeconds
+{type = double, min = 1, max = 60, default = 8, page = PhotonSword, translation = PhotonSword_RushSeconds,}
+
+option PhotonSword.RushSpeed
+{type = double, min = 0, max = 10, default = 3, page = PhotonSword, translation = PhotonSword_RushSpeed,}
+
+option PhotonSword.RushEndurancePerSecond
+{type = double, min = 0, max = 1, default = 0, page = PhotonSword, translation = PhotonSword_RushEndurancePerSecond,}
+
+option PhotonSword.RushEndurance
+{type = double, min = 0, max = 1, default = 0.03, page = PhotonSword, translation = PhotonSword_RushEndurance,}
+
+option PhotonSword.RushCooldown
+{type = double, min = 0, max = 600, default = 0, page = PhotonSword, translation = PhotonSword_RushCooldown,}
+
+option PhotonSword.SuggestionSeconds
+{type = double, min = 1, max = 600, default = 30, page = PhotonSword, translation = PhotonSword_SuggestionSeconds,}
+
+option PhotonSword.SuggestionRange
+{type = double, min = 1, max = 20, default = 8, page = PhotonSword, translation = PhotonSword_SuggestionRange,}
+
+option PhotonSword.SuggestionRadius
+{type = double, min = 1, max = 20, default = 6, page = PhotonSword, translation = PhotonSword_SuggestionRadius,}
+
+option PhotonSword.SuggestionEndurance
+{type = double, min = 0, max = 1, default = 0.1, page = PhotonSword, translation = PhotonSword_SuggestionEndurance,}
+
+option PhotonSword.SuggestionCooldown
+{type = double, min = 0, max = 600, default = 30, page = PhotonSword, translation = PhotonSword_SuggestionCooldown,}
+
+option PhotonSword.SenseRadius
+{type = double, min = 1, max = 60, default = 20, page = PhotonSword, translation = PhotonSword_SenseRadius,}
+
+option PhotonSword.SenseSeconds
+{type = double, min = 1, max = 3600, default = 300, page = PhotonSword, translation = PhotonSword_SenseSeconds,}
+
+option PhotonSword.SenseEndurance
+{type = double, min = 0, max = 1, default = 0.05, page = PhotonSword, translation = PhotonSword_SenseEndurance,}
+
+option PhotonSword.SenseCooldown
+{type = double, min = 0, max = 600, default = 20, page = PhotonSword, translation = PhotonSword_SenseCooldown,}
+
+option PhotonSword.StormRange
+{type = double, min = 1, max = 20, default = 8, page = PhotonSword, translation = PhotonSword_StormRange,}
+
+option PhotonSword.StormArc
+{type = double, min = 1, max = 10, default = 3, page = PhotonSword, translation = PhotonSword_StormArc,}
+
+option PhotonSword.StormTargets
+{type = integer, min = 1, max = 4, default = 4, page = PhotonSword, translation = PhotonSword_StormTargets,}
+
+option PhotonSword.StormDamage
+{type = double, min = 0, max = 10, default = 0.5, page = PhotonSword, translation = PhotonSword_StormDamage,}
+
+option PhotonSword.StormNpcDamage
+{type = double, min = 0, max = 100, default = 10, page = PhotonSword, translation = PhotonSword_StormNpcDamage,}
+
+option PhotonSword.StormEndurance
+{type = double, min = 0, max = 1, default = 0.18, page = PhotonSword, translation = PhotonSword_StormEndurance,}
+
+option PhotonSword.StormCooldown
+{type = double, min = 0, max = 600, default = 15, page = PhotonSword, translation = PhotonSword_StormCooldown,}
+
+option PhotonSword.DrainRange
+{type = double, min = 1, max = 20, default = 5, page = PhotonSword, translation = PhotonSword_DrainRange,}
+
+option PhotonSword.DrainShare
+{type = double, min = 0, max = 100, default = 15, page = PhotonSword, translation = PhotonSword_DrainShare,}
+
+option PhotonSword.DrainHeal
+{type = double, min = 0, max = 100, default = 15, page = PhotonSword, translation = PhotonSword_DrainHeal,}
+
+option PhotonSword.DrainEndurance
+{type = double, min = 0, max = 1, default = 0.15, page = PhotonSword, translation = PhotonSword_DrainEndurance,}
+
+option PhotonSword.DrainCooldown
+{type = double, min = 0, max = 600, default = 20, page = PhotonSword, translation = PhotonSword_DrainCooldown,}
+
+option PhotonSword.FearRadius
+{type = double, min = 1, max = 20, default = 6, page = PhotonSword, translation = PhotonSword_FearRadius,}
+
+option PhotonSword.FearSeconds
+{type = double, min = 1, max = 120, default = 8, page = PhotonSword, translation = PhotonSword_FearSeconds,}
+
+option PhotonSword.FearEndurance
+{type = double, min = 0, max = 1, default = 0.15, page = PhotonSword, translation = PhotonSword_FearEndurance,}
+
+option PhotonSword.FearCooldown
+{type = double, min = 0, max = 600, default = 25, page = PhotonSword, translation = PhotonSword_FearCooldown,}

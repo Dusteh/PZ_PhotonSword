@@ -7,11 +7,9 @@ Writes, for every mod in the repo:
   <Mod>/preview.png                     256x256 Workshop thumbnail (the poster, titled)
   <Mod>/Contents/mods/<Mod>/42/poster.png   256x256 mod list poster
   <Mod>/Contents/mods/<Mod>/42/icon.png     32x32 mod list icon (transparent)
+  PhotonSword/.../42/media/textures/Item_PS_Holo*.png  the holos' icons (they teach the photon powers)
 
-Each mod has its own blade color, and its own emblem behind the sword: Forms an enso, its slash
-trail; the patches the mod they patch, fused with the sword (A-Life a heartbeat the blade spikes,
-shared with this repo's other A-Life patches; Bandits a masked bandit lit by the blade; Echoes of
-Humanity echoes rippling out from the blade).
+Each mod has its own blade color.
 The hilt is the model's own silhouette (gen_models.hilt_profile) and paint bands, widened so it
 reads at icon size. Everything is drawn upright at 4x, turned 45 degrees, and downscaled for clean
 edges. Needs Pillow, numpy (for gen_models), and the DejaVu fonts (for the preview titles).
@@ -22,10 +20,13 @@ import math
 import os
 import sys
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFilter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gen_models import BLADE_PROFILE, BLADE_RADIUS, PALETTE, hilt_profile, mix  # noqa: E402
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "common"))
+import pzart  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 SS = 4  # supersampling
@@ -142,114 +143,11 @@ def background(size, color):
                            Image.new("RGBA", (side, side), inner + (255,)), grad)
 
 
-def glow_line(img, points, color, width, blur, core=True):
-    """A glowing polyline on img (in place): a blurred halo in color, then a lighter core."""
-    halo = Image.new("RGBA", img.size, color + (0,))
-    mask = Image.new("L", img.size, 0)
-    ImageDraw.Draw(mask).line(points, fill=200, width=int(width * 3), joint="curve")
-    halo.putalpha(mask.filter(ImageFilter.GaussianBlur(blur)))
-    img.alpha_composite(halo)
-    d = ImageDraw.Draw(img)
-    d.line(points, fill=mix(color, (255, 255, 255), 0.35) + (255,), width=int(width), joint="curve")
-    if core:
-        d.line(points, fill=(255, 255, 255, 255), width=max(1, int(width * 0.35)), joint="curve")
-
-
-def heartbeat(side, height=0.5):
-    """A heartbeat trace across the canvas, its beat where the blade crosses it (the blade runs
-    corner to corner, so at x = 1 - height)."""
-    x0 = 1 - height
-    shape = [(0, 0), (x0 - 0.22, 0), (x0 - 0.17, -0.035), (x0 - 0.12, 0), (x0 - 0.05, 0),
-             (x0 - 0.02, 0.05), (x0 + 0.04, -0.27), (x0 + 0.10, 0.17), (x0 + 0.14, 0),
-             (x0 + 0.22, 0), (x0 + 0.28, -0.06), (x0 + 0.34, 0), (1, 0)]
-    return [(x * side, (height + y) * side) for x, y in shape]
-
-
-def alife(img, color, side):
-    """Project A-Life: a heartbeat in the blade's color, beating where the blade crosses it."""
-    glow_line(img, heartbeat(side), color, side * 0.018, side * 0.02)
-
-
-def enso(img, color, side):
-    """Forms: a brushed enso round the sword, a slash trail that swells, then thins and fades."""
-    cx = cy = side / 2
-    radius, thick = side * 0.39, side * 0.08
-    start, sweep, steps = math.radians(10), math.radians(300), 240  # ends behind the tip
-    layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
-    d = ImageDraw.Draw(layer)
-    light = mix(color, (255, 255, 255), 0.3)
-    for i in range(steps):
-        t0, t1 = i / steps, (i + 1) / steps
-        t = (t0 + t1) / 2
-        # The head of the stroke (t = 1) is thick and bright; the tail thins and fades out.
-        w = thick * (0.08 + 0.92 * t ** 1.4) * min(1, (1 - t) * 14 + 0.25)
-        alpha = int(255 * min(1, 0.1 + t ** 0.8))
-        pts = []
-        for tt, r in ((t0, radius + w / 2), (t1, radius + w / 2), (t1, radius - w / 2), (t0, radius - w / 2)):
-            ang = start + sweep * tt
-            pts.append((cx + math.cos(ang) * r, cy + math.sin(ang) * r))
-        d.polygon(pts, fill=light + (alpha,))
-    halo = Image.new("RGBA", img.size, color + (0,))
-    halo.putalpha(layer.getchannel("A").filter(ImageFilter.GaussianBlur(side * 0.025)).point(lambda v: v * 0.8))
-    img.alpha_composite(halo)
-    img.alpha_composite(layer.filter(ImageFilter.GaussianBlur(side * 0.002)))
-
-
-def bandit(img, color, side):
-    """Bandits: a masked bandit's head and shoulders behind the blade, lit from it."""
-    s = side
-    body = Image.new("L", img.size, 0)
-    bd = ImageDraw.Draw(body)
-    hx, hy, hr = 0.47 * s, 0.38 * s, 0.15 * s
-    bd.ellipse([hx - hr, hy - hr * 1.12, hx + hr, hy + hr * 1.12], fill=255)
-    bd.rectangle([hx - hr * 0.5, hy, hx + hr * 0.5, 0.64 * s], fill=255)
-    bd.chord([0.1 * s, 0.6 * s, 0.84 * s, 1.5 * s], 180, 360, fill=255)
-    # Lit from the blade, up and to the right: a soft rim on that side of the silhouette.
-    shifted = Image.new("L", img.size, 0)
-    shifted.paste(body, (-int(s * 0.014), int(s * 0.014)))
-    rim_mask = Image.composite(body, Image.new("L", img.size, 0), shifted.point(lambda v: 255 - v))
-    rim = Image.new("RGBA", img.size, mix(color, (255, 255, 255), 0.2) + (0,))
-    rim.putalpha(rim_mask.filter(ImageFilter.GaussianBlur(s * 0.006)).point(lambda v: v * 0.85))
-    img.paste(Image.new("RGBA", img.size, (30, 26, 34, 255)), (0, 0), body)
-    img.alpha_composite(rim)
-    d = ImageDraw.Draw(img)
-    # The bandana over the lower face, its knot behind, and the eyes in the gap above it.
-    cloth = mix(color, (30, 6, 8), 0.6) + (255,)
-    fold = mix(color, (30, 6, 8), 0.75) + (255,)
-    d.polygon([(hx - hr * 1.03, hy + hr * 0.02), (hx + hr * 1.03, hy + hr * 0.02),
-               (hx + hr * 0.8, hy + hr * 0.7), (hx, hy + hr * 1.45), (hx - hr * 0.8, hy + hr * 0.7)], fill=cloth)
-    d.line([(hx - hr * 0.7, hy + hr * 0.45), (hx, hy + hr * 0.95), (hx + hr * 0.7, hy + hr * 0.45)],
-           fill=fold, width=int(hr * 0.08))
-    for ex in (-0.4, 0.4):
-        x, y = hx + ex * hr, hy - hr * 0.25
-        d.ellipse([x - hr * 0.19, y - hr * 0.06, x + hr * 0.19, y + hr * 0.06], fill=(255, 236, 220, 255))
-
-
-def echoes(img, color, side):
-    """Echoes of Humanity: echoes rippling out from the blade, fading as they spread."""
-    cx = cy = side / 2
-    for i, radius in enumerate((0.2, 0.3, 0.4, 0.5)):
-        r = side * radius
-        alpha = int(210 * (1 - i / 4.5))
-        for start, end in ((200, 250), (20, 70)):
-            layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
-            ImageDraw.Draw(layer).arc([cx - r, cy - r, cx + r, cy + r], start, end,
-                                      fill=mix(color, (255, 255, 255), 0.3) + (alpha,), width=int(side * 0.014))
-            halo = Image.new("RGBA", img.size, color + (0,))
-            halo.putalpha(layer.getchannel("A").filter(ImageFilter.GaussianBlur(side * 0.012)))
-            img.alpha_composite(halo)
-            img.alpha_composite(layer)
-
 
 # Mod -> (blade color, emblem drawn behind the sword or None, preview title lines).
 MODS = {
     "PhotonSword": (PALETTE["Blue"], None, ("PHOTON SWORD",)),
-    "PhotonSwordForms": (PALETTE["Purple"], enso, ("PHOTON SWORD", "FORMS")),
-    "PhotonSwordALife": (PALETTE["Green"], alife, ("PHOTON SWORD", "\u00d7 PROJECT A-LIFE")),
-    "PhotonSwordBandits": (PALETTE["Red"], bandit, ("PHOTON SWORD", "\u00d7 BANDITS")),
-    "PhotonSwordEoH": (PALETTE["Cyan"], echoes, ("PHOTON SWORD", "\u00d7 ECHOES OF HUMANITY")),
 }
-FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
 
 def framed(size, color, emblem):
@@ -260,40 +158,186 @@ def framed(size, color, emblem):
     return img.resize((size, size), Image.LANCZOS)
 
 
-def titled(art, lines):
-    """The poster with its title over a dark fade at the bottom, for the Workshop thumbnail."""
-    img = art.copy()
-    w, h = img.size
-    fade = Image.linear_gradient("L").resize((w, h // 3))
-    img.paste(Image.new("RGBA", fade.size, (4, 5, 10, 255)), (0, h - fade.height), fade.point(lambda v: v * 0.9))
-    d = ImageDraw.Draw(img)
-    y = h - 12
-    for i in reversed(range(len(lines))):
-        size = (22, 14)[min(i, 1)]
-        font = ImageFont.truetype(FONT, size)
-        while d.textlength(lines[i], font=font) > w - 20:  # shrink to fit the width
-            size -= 1
-            font = ImageFont.truetype(FONT, size)
-        y -= font.size + 4
-        d.text((w / 2, y), lines[i], font=font, fill=(240, 242, 250), anchor="mt",
-               stroke_width=2, stroke_fill=(4, 5, 10))
-    return img
-
-
 def icon(color):
     # Chunkier and with a tighter halo than the poster, so it reads at 32 pixels.
     return render_sword(32, color, radial=3.2, glow=0.55, fill=0.86).resize((32, 32), Image.LANCZOS)
+
+
+# Holos (they teach the photon powers): a glowing glass cube seen corner-on, in the power's colour, its sign floating
+# inside. 32x32 like the game's item icons, drawn at 8x.
+HOLOS = [
+    ("Item_PS_HoloPush.png", (90, 170, 255), "push"),
+    ("Item_PS_HoloPull.png", (120, 255, 200), "pull"),
+    ("Item_PS_HoloThrow.png", (255, 200, 110), "throw"),
+    ("Item_PS_HoloGrip.png", (200, 120, 255), "grip"),
+    ("Item_PS_HoloMeditate.png", (150, 230, 255), "meditate"),
+    ("Item_PS_HoloReflect.png", (120, 170, 255), "reflect"),
+    ("Item_PS_HoloLeap.png", (140, 220, 255), "leap"),
+    ("Item_PS_HoloRush.png", (255, 230, 120), "rush"),
+    ("Item_PS_HoloSuggestion.png", (220, 200, 255), "suggestion"),
+    ("Item_PS_HoloSense.png", (200, 190, 255), "sense"),
+    ("Item_PS_HoloStorm.png", (150, 180, 255), "storm"),
+    ("Item_PS_HoloDrain.png", (220, 70, 90), "drain"),
+    ("Item_PS_HoloFear.png", (180, 120, 200), "fear"),
+]
+HOLO_DIR = os.path.join(ROOT, "PhotonSword", "Contents", "mods", "PhotonSwordSF", "42", "media", "textures")
+
+
+def holo_icon(color, sign):
+    s = 32 * 8
+    c = s / 2
+    r = s * 0.40
+    h = r * 0.5
+    top = [(c, c - r), (c + r * 0.87, c - r + h), (c, c - r + 2 * h), (c - r * 0.87, c - r + h)]
+    left = [top[3], top[2], (c, c + r), (c - r * 0.87, c + r - h)]
+    right = [top[2], top[1], (c + r * 0.87, c + r - h), (c, c + r)]
+    img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    shade = lambda k, a: tuple(int(v * k) for v in color) + (a,)
+    d.polygon(left, fill=shade(0.45, 150))
+    d.polygon(right, fill=shade(0.3, 150))
+    d.polygon(top, fill=shade(0.7, 170))
+    edge = (230, 245, 255, 255)
+    w = int(s * 0.022)
+    for face in (top, left, right):
+        d.line(face + [face[0]], fill=edge, width=w, joint="curve")
+    sign_layer = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    g = ImageDraw.Draw(sign_layer)
+    my, k = c + r * 0.18, r * 0.42
+    white = (255, 255, 255, 255)
+    sw = int(s * 0.035)
+    if sign == "push":
+        for off in (-0.35, 0.05, 0.45):
+            x = c + off * k
+            g.line([(x - k * 0.25, my - k * 0.5), (x + k * 0.15, my), (x - k * 0.25, my + k * 0.5)], fill=white, width=sw)
+    elif sign == "pull":
+        g.line([(c - k * 0.7, my), (c + k * 0.4, my)], fill=white, width=sw)
+        g.line([(c - k * 0.3, my - k * 0.4), (c - k * 0.7, my), (c - k * 0.3, my + k * 0.4)], fill=white, width=sw)
+        g.ellipse([c + k * 0.4, my - k * 0.22, c + k * 0.84, my + k * 0.22], outline=white, width=sw)
+    elif sign == "grip":
+        # An open hand's fingers closing on a point: four short arcs around a dot.
+        g.ellipse([c - k * 0.15, my - k * 0.15, c + k * 0.15, my + k * 0.15], fill=white)
+        for a0 in (200, 250, 300, 350):
+            g.arc([c - k * 0.7, my - k * 0.7, c + k * 0.7, my + k * 0.7], a0, a0 + 28, fill=white, width=sw)
+        g.arc([c - k * 0.7, my - k * 0.7, c + k * 0.7, my + k * 0.7], 60, 120, fill=white, width=sw)
+    elif sign == "reflect":
+        g.line([(c - k * 0.7, my + k * 0.5), (c, my - k * 0.2), (c + k * 0.7, my + k * 0.5)], fill=white, width=sw)
+        g.line([(c - k * 0.6, my - k * 0.6), (c + k * 0.6, my - k * 0.6)], fill=white, width=sw)
+    elif sign == "leap":
+        g.arc([c - k * 0.8, my - k * 0.6, c + k * 0.8, my + k * 0.8], 200, 340, fill=white, width=sw)
+        g.line([(c - k * 0.3, my + k * 0.75), (c + k * 0.3, my + k * 0.75)], fill=white, width=sw)
+    elif sign == "rush":
+        for dy in (-0.4, 0.0, 0.4):
+            g.line([(c - k * 0.8, my + k * dy), (c + k * 0.4, my + k * dy)], fill=white, width=sw)
+        g.line([(c + k * 0.2, my - k * 0.6), (c + k * 0.7, my), (c + k * 0.2, my + k * 0.6)], fill=white, width=sw)
+    elif sign == "suggestion":
+        g.arc([c - k * 0.8, my - k * 0.8, c + k * 0.8, my + k * 0.8], 30, 330, fill=white, width=sw)
+        g.arc([c - k * 0.4, my - k * 0.4, c + k * 0.4, my + k * 0.4], 30, 330, fill=white, width=sw)
+    elif sign == "sense":
+        g.arc([c - k * 0.9, my - k * 0.6, c + k * 0.9, my + k * 0.9], 200, 340, fill=white, width=sw)
+        g.arc([c - k * 0.9, my - k * 0.9, c + k * 0.9, my + k * 0.6], 20, 160, fill=white, width=sw)
+        g.ellipse([c - k * 0.2, my - k * 0.2, c + k * 0.2, my + k * 0.2], fill=white)
+    elif sign == "storm":
+        g.line([(c + k * 0.3, my - k * 0.9), (c - k * 0.3, my), (c + k * 0.3, my), (c - k * 0.3, my + k * 0.9)],
+               fill=white, width=sw)
+    elif sign == "drain":
+        g.polygon([(c, my - k * 0.8), (c + k * 0.5, my + k * 0.2), (c, my + k * 0.7), (c - k * 0.5, my + k * 0.2)],
+                  outline=white, width=sw)
+        g.line([(c, my + k * 0.7), (c, my + k * 1.0)], fill=white, width=sw)
+    elif sign == "fear":
+        g.arc([c - k * 0.7, my - k * 0.7, c + k * 0.7, my + k * 0.7], 0, 360, fill=white, width=sw)
+        g.ellipse([c - k * 0.35, my - k * 0.3, c - k * 0.1, my - k * 0.05], fill=white)
+        g.ellipse([c + k * 0.1, my - k * 0.3, c + k * 0.35, my - k * 0.05], fill=white)
+        g.ellipse([c - k * 0.15, my + k * 0.15, c + k * 0.15, my + k * 0.45], outline=white, width=int(sw * 0.7))
+    elif sign == "meditate":
+        # A still flame over a level line.
+        g.line([(c - k * 0.7, my + k * 0.6), (c + k * 0.7, my + k * 0.6)], fill=white, width=sw)
+        g.polygon([(c, my - k * 0.75), (c + k * 0.3, my), (c, my + k * 0.35), (c - k * 0.3, my)], outline=white, width=sw)
+    else:
+        g.line([(c - k * 0.6, my + k * 0.6), (c + k * 0.6, my - k * 0.6)], fill=white, width=sw)
+        g.line([(c - k * 0.75, my + k * 0.3), (c - k * 0.3, my + k * 0.75)], fill=white, width=sw)
+        g.arc([c - k, my - k, c + k, my + k], 200, 330, fill=white, width=int(sw * 0.6))
+    halo = sign_layer.filter(ImageFilter.GaussianBlur(s * 0.03))
+    tint = Image.new("RGBA", (s, s), color + (255,))
+    glow = Image.composite(tint, Image.new("RGBA", (s, s), (0, 0, 0, 0)), halo.split()[3])
+    img = Image.alpha_composite(img, glow)
+    img = Image.alpha_composite(img, glow)
+    img = Image.alpha_composite(img, sign_layer)
+    return img.resize((32, 32), Image.LANCZOS)
+
+
+def spark():
+    """A soft white dot with a hot core: Storm's lightning is drawn from these."""
+    s = 32 * 4
+    img = Image.new("RGBA", (s, s), (255, 255, 255, 0))
+    d = ImageDraw.Draw(img)
+    d.ellipse([s * 0.2, s * 0.2, s * 0.8, s * 0.8], fill=(255, 255, 255, 140))
+    img = img.filter(ImageFilter.GaussianBlur(s * 0.08))
+    d = ImageDraw.Draw(img)
+    d.ellipse([s * 0.38, s * 0.38, s * 0.62, s * 0.62], fill=(255, 255, 255, 255))
+    return img.resize((32, 32), Image.LANCZOS)
+
+
+def ring_tex():
+    """A crisp glowing white ring (64x64) for force shockwaves, meditation, grip, and barrier auras."""
+    s = 64 * 4
+    img = Image.new("RGBA", (s, s), (255, 255, 255, 0))
+    d = ImageDraw.Draw(img)
+    pad = s * 0.14
+    d.ellipse([pad, pad, s - pad, s - pad], outline=(255, 255, 255, 190), width=int(s * 0.07))
+    img = img.filter(ImageFilter.GaussianBlur(s * 0.04))
+    d = ImageDraw.Draw(img)
+    d.ellipse([pad, pad, s - pad, s - pad], outline=(255, 255, 255, 255), width=int(s * 0.025))
+    return img.resize((64, 64), Image.LANCZOS)
+
+
+def glow_tex():
+    """A soft radial white glow (64x64) for force tethers, floor auras, and speed streaks."""
+    s = 64 * 4
+    img = Image.new("RGBA", (s, s), (255, 255, 255, 0))
+    d = ImageDraw.Draw(img)
+    d.ellipse([s * 0.15, s * 0.15, s * 0.85, s * 0.85], fill=(255, 255, 255, 160))
+    img = img.filter(ImageFilter.GaussianBlur(s * 0.12))
+    d = ImageDraw.Draw(img)
+    d.ellipse([s * 0.32, s * 0.32, s * 0.68, s * 0.68], fill=(255, 255, 255, 235))
+    return img.resize((64, 64), Image.LANCZOS)
+
+
+def lens_ripple_tex():
+    """Translucent glass-refraction lens-ripple ring (128x128): subtle dark inner edge, bright specular outer rim."""
+    s = 128 * 2
+    img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    # Dark inner refraction band
+    d.ellipse([s * 0.18, s * 0.18, s * 0.82, s * 0.82], outline=(20, 45, 70, 95), width=int(s * 0.06))
+    # Translucent glass distortion middle band
+    d.ellipse([s * 0.12, s * 0.12, s * 0.88, s * 0.88], outline=(210, 240, 255, 130), width=int(s * 0.055))
+    img = img.filter(ImageFilter.GaussianBlur(s * 0.025))
+    # Crisp specular leading rim
+    d = ImageDraw.Draw(img)
+    d.ellipse([s * 0.09, s * 0.09, s * 0.91, s * 0.91], outline=(255, 255, 255, 210), width=int(s * 0.018))
+    return img.resize((128, 128), Image.LANCZOS)
 
 
 def main():
     argparse.ArgumentParser(description=__doc__.splitlines()[0]).parse_args()
     for mod, (color, emblem, lines) in MODS.items():
         poster = framed(256, color, emblem)
-        titled(poster, lines).convert("RGB").save(os.path.join(ROOT, mod, "preview.png"), optimize=True)
-        info_dir = os.path.join(ROOT, mod, "Contents", "mods", mod, "42")
-        poster.convert("RGB").save(os.path.join(info_dir, "poster.png"), optimize=True)
-        icon(color).save(os.path.join(info_dir, "icon.png"), optimize=True)
+        preview = pzart.titled(poster, lines, shade=(4, 5, 10), ink=(240, 242, 250))
+        pzart.save(os.path.join(ROOT, mod), mod, poster, preview, icon(color))
     print(f"Wrote preview.png (256), poster.png (256), and icon.png (32) for {len(MODS)} mods")
+    os.makedirs(HOLO_DIR, exist_ok=True)
+    spark().save(os.path.join(HOLO_DIR, "PS_Spark.png"))
+    print("Wrote PS_Spark.png (32)")
+    ring_tex().save(os.path.join(HOLO_DIR, "PS_Ring.png"))
+    print("Wrote PS_Ring.png (64)")
+    glow_tex().save(os.path.join(HOLO_DIR, "PS_Glow.png"))
+    print("Wrote PS_Glow.png (64)")
+    lens_ripple_tex().save(os.path.join(HOLO_DIR, "PS_LensRipple.png"))
+    print("Wrote PS_LensRipple.png (128)")
+    for name, color, sign in HOLOS:
+        holo_icon(color, sign).save(os.path.join(HOLO_DIR, name))
+        print("Wrote", name, "(32)")
 
 
 if __name__ == "__main__":

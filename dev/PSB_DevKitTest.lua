@@ -1,9 +1,9 @@
--- In-game tests for Photon Sword - Bandits (run with PSTest.run(), from Photon Sword's dev kit,
--- PS_DevKitTest.lua). Not part of the mod: deploy.sh copies it into the deployed copy
--- (media/lua/server/PhotonSwordBandits/) unless run with --release.
+-- In-game tests for Photon Sword with Bandits' NPCs, through Style Framework's NPC layer (run with PSTest.run(), from
+-- Photon Sword's dev kit, PS_DevKitTest.lua). Not part of the mod: deploy.sh copies it into the deployed copy
+-- (media/lua/server/PhotonSword/) unless run with --release.
 -- Bandits' hits on players are called directly with a plain zombie as the bandit, which is all
 -- PlayerDamageModel needs. Not covered here: arming bandits as Bandits spawns them, and a bandit's
--- swing at another NPC (ZASmack), which need a live bandit fight; see docs/NPC_PATCHES.md.
+-- swing at another NPC (ZASmack), which need a live bandit fight; see docs/NPCS.md.
 
 if isClient() then return end
 
@@ -13,7 +13,7 @@ local PS = PhotonSword
 PSTest = PSTest or {}
 PSTest.suites = PSTest.suites or {}
 local suite = {
-    name = "Photon Sword - Bandits", tests = {},
+    name = "Photon Sword - Bandits NPCs", tests = {},
     available = function()
         if not (PlayerDamageModel and BanditCompatibility) then return false, "Bandits not loaded" end
         return true
@@ -24,10 +24,6 @@ local function test(name, fn, timeoutMs)
     suite.tests[#suite.tests + 1] = { name = name, fn = fn, timeoutMs = timeoutMs }
 end
 
-local function noForms(t)
-    local ok, PSF = pcall(require, "PhotonSwordForms/PSF_Settings")
-    if ok and type(PSF) == "table" and PSF.guardingForm then t.stub(PSF, "guardingForm", function() return nil end) end
-end
 
 -- A sword the way Bandits makes one (BanditCompatibility.InstanceItem, which the patch issues).
 local function banditSword(t)
@@ -36,11 +32,11 @@ local function banditSword(t)
     return item
 end
 
-test("sandbox options load", function(t)
-    local vars = SandboxVars.PhotonSwordBandits
-    t.need(type(vars) == "table", "no PhotonSwordBandits sandbox page")
-    t.ok(vars.SpawnChance ~= nil, "SpawnChance not loaded")
-    t.ok(vars.BladeColor ~= nil, "BladeColor not loaded")
+test("NPC sandbox options load", function(t)
+    local vars = SandboxVars.PhotonSword
+    t.need(type(vars) == "table", "no PhotonSword sandbox page")
+    t.ok(vars.NpcSpawnChance ~= nil, "NpcSpawnChance not loaded")
+    t.ok(vars.NpcBladeColor ~= nil, "NpcBladeColor not loaded")
 end)
 
 test("swords Bandits makes are issued", function(t)
@@ -51,21 +47,39 @@ test("swords Bandits makes are issued", function(t)
         "the damage multiplier wasn't applied")
 end)
 
+-- Bandits lands a melee hit on a player through a command (PlayerDamageModel.MeleeHit sends PlayerDamage), which
+-- the game runs on a later tick, with healthDrop = a roll between the weapon's min and max damage x 10: a full photon
+-- sword's is over 100, which kills. The strike tests use a weakened sword (healthDrop 6, a scratch at most) and wait for the
+-- command before checking, so nothing lands after the test has healed the player.
+local GENTLE_DAMAGE = 0.6
+local LAND_MS = 2000
+
+local function gentleSword(t)
+    local item = banditSword(t)
+    item:setMinDamage(GENTLE_DAMAGE)
+    item:setMaxDamage(GENTLE_DAMAGE)
+    return item
+end
+
+-- The player's health, the body parts' sum and the overall figure (Bandits' ReduceGeneralHealth may show in either).
+local function hurtSince(t, parts, overall)
+    return t.health() < parts or t.player:getBodyDamage():getOverallBodyHealth() < overall
+end
+
 test("guard blocks a bandit's sword strike", function(t)
-    noForms(t)
     local bandit = t.zombie(1.5, 0)
     t.wait(200)
     t.guard(bandit)
     t.hurts()
     t.sandbox("PhotonSword", "BlockChanceMin", 100)
     t.sandbox("PhotonSword", "BlockChanceMax", 100)
-    local before = t.health()
-    PlayerDamageModel.MeleeHit(bandit, t.player, banditSword(t))
-    t.ok(t.health() >= before, "the blocked strike hurt the player")
+    local before, overall = t.health(), t.player:getBodyDamage():getOverallBodyHealth()
+    PlayerDamageModel.MeleeHit(bandit, t.player, gentleSword(t))
+    t.ok(not t.waitFor(function() return hurtSince(t, before, overall) end, LAND_MS),
+        "the blocked strike hurt the player")
 end)
 
 test("an unblocked bandit strike lands", function(t)
-    noForms(t)
     local bandit = t.zombie(1.5, 0)
     t.wait(200)
     t.guard(bandit)
@@ -73,13 +87,13 @@ test("an unblocked bandit strike lands", function(t)
     t.mortal()
     t.sandbox("PhotonSword", "BlockChanceMin", 0)
     t.sandbox("PhotonSword", "BlockChanceMax", 0)
-    local before = t.health()
-    PlayerDamageModel.MeleeHit(bandit, t.player, banditSword(t))
-    t.ok(t.health() < before, "the strike didn't land (is the patch blocking everything?)")
+    local before, overall = t.health(), t.player:getBodyDamage():getOverallBodyHealth()
+    PlayerDamageModel.MeleeHit(bandit, t.player, gentleSword(t))
+    t.ok(t.waitFor(function() return hurtSince(t, before, overall) end, LAND_MS),
+        "the strike didn't land within " .. LAND_MS .. " ms (is Style Framework blocking everything?)")
 end)
 
 test("guard deflects a bandit's bullet back", function(t)
-    noForms(t)
     local bandit = t.zombie(2, 0)
     t.wait(200)
     t.guard(bandit)
@@ -90,7 +104,9 @@ test("guard deflects a bandit's bullet back", function(t)
     local before, banditBefore = t.health(), bandit:getHealth()
     PlayerDamageModel.BulletHit(bandit, instanceItem("Base.Pistol"), t.player)
     t.ok(t.health() >= before, "the deflected bullet hurt the player")
-    t.ok(bandit:isDead() or bandit:getHealth() < banditBefore, "the bandit wasn't struck back")
+    -- The strike back is the game's Hit, which can take an update to show in the health: wait a moment for it.
+    t.ok(t.waitFor(function() return bandit:isDead() or bandit:getHealth() < banditBefore end, 1000),
+        string.format("the bandit wasn't struck back (health %.3f -> %.3f)", banditBefore, bandit:getHealth()))
 end)
 
 test("a parrying bandit's next swing waits", function(t)

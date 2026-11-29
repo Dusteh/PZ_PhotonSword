@@ -1,0 +1,669 @@
+-- Photon powers: abilities of the one who wields a photon blade, through Style Framework's abilities (slotted and
+-- cast like any other: the Abilities window, the slot keys) and powers (SF_Powers.lua: who is in an area, pushing,
+-- knocking down, disarming). Holding a photon sword isn't needed. They cost endurance only.
+--
+-- Each is taught by its holo (scripts/item_photonsword_holos.txt), read with the game's Read action like a recipe
+-- magazine: its LearnedRecipes names the power (PS_Power_<Name>), which the game saves and syncs. Holos are found
+-- rarely (server/PhotonSword/PS_Distributions.lua). Photon Powers: Known by Everyone gives everyone every power.
+--
+--   Push   a cone of force the way you face. Every zombie and NPC in it and in sight (never a real player) is
+--          pushed back and staggered. Heavy (Caps Lock): farther, wider, everyone knocked down, and closed doors and
+--          windows in the cone battered.
+--   Pull   the item under the cursor flies into your hands and is equipped: one on the floor, or what a zombie or
+--          NPC holds (then it may hold on: the chance grows with your Nimble; heavy pulls harder).
+--   Blade Throw  the melee weapon in your hands flies at the cursor, strikes the first zombie or NPC in its way
+--          (heavy: up to three, harder) and returns to your hand. Walls stop it.
+--   Grip   (channelled: Style Framework's SF_Channels.lua) the zombie or NPC under the cursor is held where it
+--          stands while you keep it up, paying endurance each second; an NPC is choked too (a zombie doesn't
+--          breathe). Heavy: chokes harder, and it's thrown aside and knocked down when you let go.
+--   Meditate  (channelled) standing still, you calm: stress, panic and unhappiness ease and endurance comes back.
+--          A zombie coming near (in sight) breaks it.
+--
+-- Prepared for multiplayer but untested.
+local SF = require "StyleFramework/SF_Powers"
+require "StyleFramework/SF_Abilities"
+require "StyleFramework/SF_Channels"
+require "StyleFramework/SF_Environment"
+require "StyleFramework/SF_Npcs"
+require "PhotonSword/PS_Core"
+require "PhotonSword/PS_PowerMoves"
+local PS = PhotonSword
+
+PS.POWER_GROUP = "UI_PS_Group_Powers"
+PS.PUSH_ID = "photonsword_push"
+PS.PULL_ID = "photonsword_pull"
+PS.THROW_ID = "photonsword_throw"
+PS.GRIP_ID = "photonsword_grip"
+PS.MEDITATE_ID = "photonsword_meditate"
+
+local D = { PowersKnown = false, HoloSpawnChance = 100,
+    PushRange = 4, PushAngle = 90, PushTiles = 3, PushEndurance = 0.12, PushCooldown = 8,
+    PushBreaksDoorsAndWindows = true, PushDoorDamage = 60,
+    PullRange = 8, PullMaxWeight = 10, PullEndurance = 0.08, PullCooldown = 4, PullHeldChance = 30,
+    PullChancePerNimble = 7, PullHeavyBonus = 20,
+    ThrowRange = 8, ThrowDamage = 1.0, ThrowEndurance = 0.1, ThrowCooldown = 6, ThrowPierce = 3,
+    GripRange = 6, GripEndurance = 0.05, GripEndurancePerSecond = 0.06, GripSeconds = 8, GripCooldown = 15,
+    GripNpcDamage = 4, GripThrowTiles = 3,
+    MeditateSeconds = 60, MeditateCooldown = 30, MeditateEndurance = 0, MeditateEndurancePerSecond = 0.01, MeditateCalmPerSecond = 2,
+    MeditateDisturbRadius = 5 }
+PS.POWER_DEFAULTS = D
+
+function PS.power(key)
+    local v = SandboxVars and SandboxVars.PhotonSword and SandboxVars.PhotonSword[key]
+    if v == nil then return D[key] end
+    return v
+end
+
+local function log(event, fields)
+    local parts = { "[PhotonSword] " .. event }
+    local keys = {}
+    for k in pairs(fields or {}) do keys[#keys + 1] = k end
+    table.sort(keys)
+    for _, k in ipairs(keys) do parts[#parts + 1] = k .. "=" .. tostring(fields[k]) end
+    print(table.concat(parts, " "))
+end
+PS.powerLog = log
+
+-- Each power: { id, learn = the holo's LearnedRecipes, holo = the item that teaches it }, in order.
+PS.POWERS = {}
+
+function PS.knowsPower(character, learn)
+    if PS.power("PowersKnown") == true then return true end
+    return character ~= nil and character.isRecipeKnown ~= nil and character:isRecipeKnown(learn) == true
+end
+
+-- registerPower(def): a Style Framework ability in the powers group, known through its holo; def.endurance and
+-- def.cooldown name its sandbox options; heavy costs half as much again.
+local function registerPower(def)
+    local learn = "PS_Power_" .. def.name
+    PS.POWERS[#PS.POWERS + 1] = { id = def.id, learn = learn, holo = "PhotonSword.Holo" .. def.name }
+    local innerShow = def.show
+    local moves = def.moves
+    local channelId = def.channelId
+    local show = function(caster, target, point, data)
+        if caster and moves and PS.playPowerAnim then
+            PS.playPowerAnim(caster, def.id, moves, channelId)
+        end
+        if innerShow then innerShow(caster, target, point, data) end
+    end
+    SF.registerAbility{
+        id = def.id, group = PS.POWER_GROUP,
+        name = "UI_PS_Power_" .. def.name, description = "UI_PS_Power_" .. def.name .. "_Desc",
+        colour = def.colour or { 0.55, 0.8, 1.0 },
+        known = function(character) return PS.knowsPower(character, learn) end,
+        range = def.range,
+        projectile = def.projectile,
+        technique = moves ~= nil,
+        moves = moves,
+        cost = function(_, heavy) return { endurance = PS.power(def.endurance) * (heavy and 1.5 or 1) } end,
+        cooldown = function() return PS.power(def.cooldown) end,
+        aim = def.aim, server = def.server, show = show,
+    }
+end
+
+PS.registerPower = registerPower
+
+local function halo(character, key, good)
+    if not (character and character.isLocalPlayer and character:isLocalPlayer() and HaloTextHelper) then return end
+    if good then HaloTextHelper.addGoodText(character, getText(key)) else HaloTextHelper.addBadText(character, getText(key)) end
+end
+PS.powerHalo = halo
+
+local function inCone(dx, dy, ux, uy, degrees)
+    local d = math.sqrt(dx * dx + dy * dy)
+    if d < 0.01 then return true end
+    return (dx * ux + dy * uy) / d >= math.cos(math.rad(degrees / 2))
+end
+
+-- Push --------------------------------------------------------------------------------------------------------------
+
+function PS.pushShape(heavy)
+    local k = heavy and 1.5 or 1
+    return { range = PS.power("PushRange") * (heavy and 1.25 or 1),
+        degrees = math.min(PS.power("PushAngle") * (heavy and 4 / 3 or 1), 180), tiles = PS.power("PushTiles") * k }
+end
+
+-- The closed doors and windows in the cone with a clear line from the caster to the side of them facing the caster.
+function PS.pushOpenings(caster, ux, uy, shape)
+    local found, cell = {}, getCell()
+    local cx, cy, z = caster:getX(), caster:getY(), math.floor(caster:getZ())
+    local r = shape.range
+    for sx = math.floor(cx - r), math.floor(cx + r) do
+        for sy = math.floor(cy - r), math.floor(cy + r) do
+            local square = cell:getGridSquare(sx, sy, z)
+            local objects = square and square:getObjects()
+            for i = 0, (objects and objects:size() or 0) - 1 do
+                local o = objects:get(i)
+                local window = instanceof(o, "IsoWindow") and not o:isSmashed() and not o:IsOpen()
+                local door = instanceof(o, "IsoDoor") and not o:IsOpen()
+                if window or door then
+                    local nx, ny = sx + 0.5, sy + 0.5
+                    if o:getNorth() then
+                        if cy < sy then ny = sy - 0.5 end
+                    elseif cx < sx then
+                        nx = sx - 0.5
+                    end
+                    local dx, dy = nx - cx, ny - cy
+                    if dx * dx + dy * dy <= r * r and inCone(dx, dy, ux, uy, shape.degrees)
+                            and SF.clearLine(cx, cy, nx, ny, z) then
+                        found[#found + 1] = o
+                    end
+                end
+            end
+        end
+    end
+    return found
+end
+
+local function facing(character, data)
+    local dx, dy = tonumber(data and data.dx), tonumber(data and data.dy)
+    if not dx or not dy then
+        local dir = character:getForwardDirection()
+        dx, dy = dir:getX(), dir:getY()
+    end
+    local l = math.sqrt(dx * dx + dy * dy)
+    if l < 0.01 then return nil end
+    return dx / l, dy / l
+end
+PS.pushFacing = facing
+
+function PS.pushServer(caster, data)
+    local heavy = data.heavy == true
+    local ux, uy = facing(caster, data)
+    if not ux then return false end
+    local shape = PS.pushShape(heavy)
+    local cx, cy, z = caster:getX(), caster:getY(), math.floor(caster:getZ())
+    local battered = 0
+    -- On heavy Push, break walls/obstacles FIRST according to the sandbox rules so pushed zombies fly through.
+    local canWalls = PS.canCutWalls and PS.canCutWalls() == true
+    local canPlayerBuilt = PS.canCutPlayerBuilt and PS.canCutPlayerBuilt() == true
+    local canWorld = PS.canCutWorldObjects and PS.canCutWorldObjects() == true
+    local canVeg = PS.canCutVegetation and PS.canCutVegetation() == true
+    local canDoors = PS.power("PushBreaksDoorsAndWindows") or (PS.canCutDoorsAndWindows and PS.canCutDoorsAndWindows() == true)
+    if heavy and SF.strikeEnvironment and (canWalls or canPlayerBuilt or canWorld or canVeg) then
+        local cell = getCell and getCell()
+        local stepX = ux > 0.35 and 1 or (ux < -0.35 and -1 or 0)
+        local stepY = uy > 0.35 and 1 or (uy < -0.35 and -1 or 0)
+        if cell and (stepX ~= 0 or stepY ~= 0) then
+            local envRules = {
+                walls = canWalls,
+                playerBuilt = canPlayerBuilt,
+                doorsAndWindows = canDoors,
+                worldObjects = canWorld,
+                vegetation = canVeg,
+                fire = false,
+            }
+            local r = math.ceil(shape.range)
+            local x0, y0 = math.floor(cx), math.floor(cy)
+            local sqs = {}
+            for sx = x0 - r, x0 + r do
+                for sy = y0 - r, y0 + r do
+                    local dx, dy = (sx + 0.5) - cx, (sy + 0.5) - cy
+                    local d2 = dx * dx + dy * dy
+                    if (sx == x0 and sy == y0) or (d2 <= shape.range * shape.range and inCone(dx, dy, ux, uy, shape.degrees)) then
+                        sqs[#sqs + 1] = { sx = sx, sy = sy, d2 = d2 }
+                    end
+                end
+            end
+            table.sort(sqs, function(a, b) return a.d2 < b.d2 end)
+            for _, item in ipairs(sqs) do
+                local sq = cell:getGridSquare(item.sx, item.sy, z)
+                if sq then
+                    battered = battered + (SF.strikeEnvironment(caster, sq, stepX, stepY, envRules) or 0)
+                end
+            end
+        end
+    end
+    if heavy and PS.power("PushBreaksDoorsAndWindows") then
+        for _, o in ipairs(PS.pushOpenings(caster, ux, uy, shape)) do
+            if instanceof(o, "IsoWindow") then
+                o:smashWindow()
+            else
+                SF.damageObject(caster, o, PS.power("PushDoorDamage"))
+            end
+            battered = battered + 1
+        end
+    end
+    local list = SF.charactersInArea(cx, cy, caster:getZ(), shape.range,
+        { except = caster, players = false, cone = { ux, uy, shape.degrees } })
+    for _, c in ipairs(list) do
+        local d = math.sqrt((c:getX() - cx) ^ 2 + (c:getY() - cy) ^ 2)
+        if heavy then
+            SF.pushDown(c, cx, cy, shape.range - d + shape.tiles, caster)
+        else
+            SF.push(c, cx, cy, shape.range - d + shape.tiles)
+        end
+        if not heavy and SF.isMindless(c) then
+            c:setStaggerBack(true)
+        end
+    end
+    data.count, data.battered = #list, battered
+    log("power_push", { count = #list, heavy = heavy, battered = battered })
+end
+
+SF.registerAbilityGroup(PS.POWER_GROUP, {})
+
+registerPower{
+    id = PS.PUSH_ID, name = "Push", range = 1, endurance = "PushEndurance", cooldown = "PushCooldown",
+    moves = { "ps.force_push" },
+    aim = function(character)
+        local ux, uy = facing(character)
+        if not ux then return false, "UI_PS_Power_NoFacing" end
+        return character, { dx = ux, dy = uy }
+    end,
+    server = function(caster, target, point, data)
+        return PS.pushServer(caster, data)
+    end,
+    show = function(caster, target, point, data)
+        if caster and PS.showPush then
+            local ux, uy = facing(caster, data)
+            PS.showPush(caster, ux, uy, PS.pushShape(data.heavy == true), data.heavy == true)
+        end
+        if caster and caster.getEmitter then
+            caster:getEmitter():playSound(PS.swingSound(data.heavy and "Gritty" or "Smooth", 70))
+        end
+    end,
+}
+
+-- Pull --------------------------------------------------------------------------------------------------------------
+
+local function pullable(character)
+    return character ~= nil and not character:isDead() and not SF.isRealPlayer(character)
+        and character:getPrimaryHandItem() ~= nil
+end
+
+-- The chance a held item comes free (percent, 0-95): PullHeldChance, PullChancePerNimble a Nimble level, heavy more.
+function PS.pullChance(caster, heavy)
+    local nimble = Perks and Perks.Nimble and caster:getPerkLevel(Perks.Nimble) or 0
+    local chance = PS.power("PullHeldChance") + PS.power("PullChancePerNimble") * nimble
+        + (heavy and PS.power("PullHeavyBonus") or 0)
+    return math.max(0, math.min(95, chance))
+end
+
+-- The floor item nearest a point within a tile (its world object), its weight under PullMaxWeight.
+function PS.floorItemNear(x, y, z)
+    return SF.floorItemNear(x, y, z, PS.power("PullMaxWeight"))
+end
+
+local function give(caster, item)
+    caster:getInventory():AddItem(item)
+    if isServer() then sendAddItemToContainer(caster:getInventory(), item) end
+end
+
+function PS.pullServer(caster, target, data)
+    local z = math.floor(caster:getZ())
+    local cx, cy = caster:getX(), caster:getY()
+    local range = PS.power("PullRange")
+    if target and target ~= caster then
+        if not pullable(target) then return false end
+        local tx, ty = target:getX(), target:getY()
+        if (tx - cx) ^ 2 + (ty - cy) ^ 2 > range * range or not SF.clearLine(cx, cy, tx, ty, z) then return false end
+        local chance = PS.pullChance(caster, data.heavy == true)
+        local roll = ZombRand(100)
+        if roll >= chance then
+            data.failed = true
+            log("power_pull", { from = SF.npcKind(target) or "zombie", chance = chance, roll = roll, ok = false })
+            return
+        end
+        local item = SF.disarm(target, caster)
+        if not item then
+            data.failed = true
+            return
+        end
+        give(caster, item)
+        data.itemId, data.fullType = item:getID(), item:getFullType()
+        log("power_pull", { from = SF.npcKind(target) or "zombie", chance = chance, roll = roll, ok = true,
+            item = data.fullType })
+        return
+    end
+    local x, y, id = tonumber(data.x), tonumber(data.y), tonumber(data.itemId)
+    if not (x and y and id) then return false end
+    local w = SF.floorItemById(x, y, z, id)
+    if not w then return false end
+    local wx, wy = w:getWorldPosX(), w:getWorldPosY()
+    if (wx - cx) ^ 2 + (wy - cy) ^ 2 > range * range or not SF.clearLine(cx, cy, wx, wy, z) then return false end
+    local item = SF.takeFloorItem(caster, w)
+    data.fullType = item:getFullType()
+    log("power_pull", { from = "floor", item = data.fullType, ok = true })
+end
+
+-- On the caster's client: equip the pulled item once it has arrived (in multiplayer the server's word comes first).
+local equipping = {}
+function PS.equipPulled(caster, id, delayMs)
+    local now = getTimestampMs()
+    equipping[#equipping + 1] = { caster = caster, id = id, readyAt = now + (delayMs or 0), untilMs = now + 3000 }
+end
+
+function PS.equipTick()
+    local now = getTimestampMs()
+    for i = #equipping, 1, -1 do
+        local e = equipping[i]
+        if now >= (e.readyAt or 0) then
+            local item = e.caster:getInventory():getItemWithID(e.id)
+            if item then
+                table.remove(equipping, i)
+                e.caster:setPrimaryHandItem(item)
+                if item.isTwoHandWeapon and item:isTwoHandWeapon() and e.caster.setSecondaryHandItem then
+                    e.caster:setSecondaryHandItem(item)
+                end
+                if triggerEvent then triggerEvent("OnEquipPrimary", e.caster, item) end
+                if PS.isPhotonSword and PS.isPhotonSword(item)
+                        and not (PS.isIgnited and PS.isIgnited(item))
+                        and not (item.isBroken and item:isBroken())
+                        and PS.getCharge and PS.getCharge(item) > 0
+                        and PS.hasCrystal and PS.hasCrystal(item)
+                        and ISTimedActionQueue and ISPhotonSwordToggle then
+                    ISTimedActionQueue.add(ISPhotonSwordToggle:new(e.caster, item, true))
+                end
+            elseif now > e.untilMs then
+                table.remove(equipping, i)
+            end
+        end
+    end
+end
+
+registerPower{
+    id = PS.PULL_ID, name = "Pull", range = 9, projectile = true, endurance = "PullEndurance", cooldown = "PullCooldown",
+    moves = { "ps.force_pull" },
+    aim = function(character, heavy, point)
+        local z = math.floor(character:getZ())
+        local target = point and point.target
+        if target and pullable(target) then
+            return target, {}
+        end
+        if not point then return false, "UI_PS_Power_Pull_Nothing" end
+        local w = PS.floorItemNear(point.x, point.y, z)
+        if not w then return false, "UI_PS_Power_Pull_Nothing" end
+        return nil, { x = w:getWorldPosX(), y = w:getWorldPosY(), z = z, itemId = w:getItem():getID() }
+    end,
+    server = function(caster, target, point, data)
+        return PS.pullServer(caster, target, data)
+    end,
+    show = function(caster, target, point, data)
+        if not caster then return end
+        local tx = (target and target ~= caster) and target:getX() or tonumber(data.x)
+        local ty = (target and target ~= caster) and target:getY() or tonumber(data.y)
+        local fromHand = target ~= nil and target ~= caster
+        if PS.showPull and tx and ty then PS.showPull(caster, tx, ty, not data.failed, data.fullType, fromHand) end
+        if data.failed then
+            halo(caster, "UI_PS_Power_Pull_Failed", false)
+            return
+        end
+        if target and target ~= caster and data.fullType then
+            SF.showDisarm(target, caster, data.fullType)
+        end
+        caster:getEmitter():playSound(PS.swingSound("Smooth", 120))
+        local id = tonumber(data.itemId)
+        if id and caster:isLocalPlayer() then
+            PS.equipPulled(caster, id, PS.PULL_FLIGHT_MS or 0)
+        end
+    end,
+}
+
+-- Blade Throw -------------------------------------------------------------------------------------------------------
+
+local function thrownWeapon(character)
+    local w = character and character:getPrimaryHandItem()
+    if not w then return nil end
+    if PS.isIgnited then
+        return PS.isIgnited(w) and w or nil
+    end
+    return w:getFullType() and w:getFullType():find("^PhotonSword%.PhotonSword") and w or nil
+end
+PS.thrownWeapon = thrownWeapon
+
+PS.THROW_STEP = 0.25
+PS.THROW_REACH = 0.5 -- tiles from the blade's path to a character's feet that it strikes
+
+-- Where the throw goes, from the caster toward (tx, ty), at most range: the characters it strikes (heavy: up to
+-- ThrowPierce, else the first) and where it stops (the last of them, a wall, or the end).
+function PS.throwPath(caster, tx, ty, range, pierce)
+    local cx, cy, z = caster:getX(), caster:getY(), math.floor(caster:getZ())
+    local dx, dy = tx - cx, ty - cy
+    local l = math.sqrt(dx * dx + dy * dy)
+    if l < 0.01 then return {}, cx, cy end
+    local ux, uy = dx / l, dy / l
+    local hits, struck = {}, {}
+    local px, py = cx, cy
+    local travelled = 0
+    while travelled < range do
+        travelled = math.min(travelled + PS.THROW_STEP, range)
+        local nx, ny = cx + ux * travelled, cy + uy * travelled
+        if not SF.clearLine(px, py, nx, ny, z) then return hits, px, py end
+        px, py = nx, ny
+        for _, c in ipairs(SF.charactersInArea(nx, ny, z, PS.THROW_REACH, { except = caster, players = false,
+                sight = false })) do
+            if not struck[c] then
+                struck[c] = true
+                hits[#hits + 1] = c
+                if #hits >= pierce then return hits, nx, ny end
+            end
+        end
+    end
+    return hits, px, py
+end
+
+function PS.throwServer(caster, data)
+    local weapon = thrownWeapon(caster)
+    if not weapon then return false end
+    local tx, ty = tonumber(data.x), tonumber(data.y)
+    if not (tx and ty) then return false end
+    local heavy = data.heavy == true
+    local hits, ex, ey = PS.throwPath(caster, tx, ty, PS.power("ThrowRange"), heavy and PS.power("ThrowPierce") or 1)
+    local scale = PS.power("ThrowDamage") * (heavy and 1.5 or 1)
+    for _, c in ipairs(hits) do
+        local lo, hi = weapon:getMinDamage(), weapon:getMaxDamage()
+        local damage = (lo + (hi - lo) * ZombRandFloat(0, 1)) * scale
+        SF.hitNpc(c, caster, weapon, damage)
+    end
+    data.ex, data.ey, data.hits = ex, ey, #hits
+    log("power_throw", { weapon = weapon:getFullType(), hits = #hits, heavy = heavy })
+end
+
+registerPower{
+    id = PS.THROW_ID, name = "Throw", range = 9, projectile = true, endurance = "ThrowEndurance",
+    cooldown = "ThrowCooldown", moves = { "ps.force_throw" },
+    aim = function(character, heavy, point)
+        if not thrownWeapon(character) then return false, "UI_PS_Power_Throw_NoBlade" end
+        if not point then return false, "UI_PS_Power_NoFacing" end
+        local target = point.target
+        local x, y = point.x, point.y
+        if target then x, y = target:getX(), target:getY() end
+        return nil, { x = x, y = y, z = math.floor(character:getZ()) }
+    end,
+    server = function(caster, target, point, data)
+        return PS.throwServer(caster, data)
+    end,
+    show = function(caster, target, point, data)
+        if not caster then return end
+        local weapon = caster:getPrimaryHandItem()
+        caster:getEmitter():playSound(PS.swingSound(data.heavy and "Gritty" or "Classic", 90))
+        if PS.showThrow and weapon then
+            PS.showThrow(caster, weapon, tonumber(data.ex) or caster:getX(), tonumber(data.ey) or caster:getY())
+        end
+        -- The weapon wears as a hit would, on its owner's client (where the game keeps the inventory).
+        if weapon and caster:isLocalPlayer() and (tonumber(data.hits) or 0) > 0 and weapon.getConditionLowerChance then
+            local chance = math.max(1, weapon:getConditionLowerChance())
+            if ZombRand(chance) == 0 then weapon:setCondition(math.max(0, weapon:getCondition() - 1)) end
+        end
+    end,
+}
+
+-- Grip --------------------------------------------------------------------------------------------------------------
+
+local function grippable(character)
+    return character ~= nil and not character:isDead() and not SF.isRealPlayer(character)
+end
+
+local function inGrip(caster, target)
+    local range = PS.power("GripRange") + 1 -- a little slack while it struggles
+    local dx, dy = target:getX() - caster:getX(), target:getY() - caster:getY()
+    return dx * dx + dy * dy <= range * range and math.floor(target:getZ()) == math.floor(caster:getZ())
+        and SF.clearLine(caster:getX(), caster:getY(), target:getX(), target:getY(), math.floor(caster:getZ()))
+end
+PS.inGrip = inGrip
+
+-- Finds a grippable target (NPC or zombie): direct cursor target first, then live cursor lookup (even without
+-- RMB aim), then nearest grippable near the aimed point, then nearest grippable in a 65-degree forward cone.
+local function findGripTarget(character, point)
+    local t = point and point.target
+    if grippable(t) and inGrip(character, t) then return t end
+    if SF.characterUnderCursor then
+        local cur = SF.characterUnderCursor(character, function(c)
+            return c ~= character and grippable(c)
+        end)
+        if grippable(cur) and inGrip(character, cur) then return cur end
+    end
+    if point and tonumber(point.x) and tonumber(point.y) then
+        local near = SF.charactersInArea(point.x, point.y, character:getZ(), 2.5,
+            { except = character, players = false, wants = grippable, sight = false })
+        for _, c in ipairs(near) do
+            if inGrip(character, c) then return c end
+        end
+    end
+    local dir = character.getForwardDirection and character:getForwardDirection()
+    if dir then
+        local cone = SF.charactersInArea(character:getX(), character:getY(), character:getZ(), PS.power("GripRange"),
+            { except = character, players = false, wants = grippable,
+                cone = { dir:getX(), dir:getY(), 65 } })
+        for _, c in ipairs(cone) do
+            if inGrip(character, c) then return c end
+        end
+    end
+    return nil
+end
+PS.findGripTarget = findGripTarget
+
+-- A choke on an NPC, a share of its health (GripNpcDamage percent a second, heavy twice), shown on every client.
+PS.CHOKE_EFFECT = "photonsword:grip_choke"
+SF.registerEffect(PS.CHOKE_EFFECT, {
+    range = 12,
+    server = function(caster, target, point, data)
+        if not target or not SF.isNpc(target) then return false end
+        local ok, result = SF.damageNpc(target, caster, tonumber(data.share) or 0)
+        if not ok then return false end
+        for k, v in pairs(type(result) == "table" and result or {}) do
+            if type(v) == "number" or type(v) == "string" or type(v) == "boolean" then data["d_" .. k] = v end
+        end
+    end,
+    show = function(caster, target, point, data)
+        if not target then return end
+        local result = {}
+        for k, v in pairs(data) do
+            local key = type(k) == "string" and k:match("^d_(.+)$")
+            if key then result[key] = v end
+        end
+        SF.showNpcDamage(target, result)
+    end,
+})
+
+function PS.gripTick(caster, target, data, seconds)
+    if not inGrip(caster, target) then return false end
+    SF.applyStatus(target, "frozen", 600, caster)
+    if not SF.isMindless(target) then
+        data.choke = (tonumber(data.choke) or 0) + seconds
+        if data.choke >= 1 then
+            data.choke = data.choke - 1
+            local share = PS.power("GripNpcDamage") / 100 * (data.heavy and 2 or 1)
+            SF.runEffect(caster, PS.CHOKE_EFFECT, target, { share = share })
+        end
+    end
+end
+
+function PS.gripStop(caster, target, data, why)
+    if target and target.setVariable then target:setVariable("PSGripped", false) end
+    if not target or target:isDead() then return end
+    SF.clearStatus(target, "frozen")
+    if data.heavy and caster and not caster:isDead() then
+        SF.pushDown(target, caster:getX(), caster:getY(), PS.power("GripThrowTiles"), caster)
+        if PS.showGripRelease then PS.showGripRelease(target, true) end
+    end
+    log("power_grip_released", { why = why, heavy = data.heavy == true })
+end
+
+SF.registerChannel(PS.GRIP_ID, {
+    maxSeconds = function() return PS.power("GripSeconds") end,
+    endurancePerSecond = function(_, data) return PS.power("GripEndurancePerSecond") * (data.heavy and 1.5 or 1) end,
+    tick = function(caster, target, data, seconds) return PS.gripTick(caster, target, data, seconds) end,
+    stop = function(caster, target, data, why) return PS.gripStop(caster, target, data, why) end,
+})
+
+registerPower{
+    id = PS.GRIP_ID, name = "Grip", range = 8, projectile = true, endurance = "GripEndurance", cooldown = "GripCooldown",
+    moves = { "ps.force_grip" }, channelId = PS.GRIP_ID,
+    aim = function(character, heavy, point)
+        local target = findGripTarget(character, point)
+        if not target then return false, "UI_PS_Power_Grip_Nothing" end
+        return target, {}
+    end,
+    server = function(caster, target, point, data)
+        if not grippable(target) or not inGrip(caster, target) then return false end
+        SF.applyStatus(target, "frozen", 600, caster)
+        if target.setVariable then target:setVariable("PSGripped", true) end
+        SF.startChannel(caster, PS.GRIP_ID, target, data)
+        log("power_grip", { npc = SF.npcKind(target) or "zombie", heavy = data.heavy == true })
+    end,
+    show = function(caster, target, point, data)
+        if target and target.setVariable then target:setVariable("PSGripped", true) end
+        if caster and caster:isLocalPlayer() then SF.followChannel(caster, PS.GRIP_ID, target, data) end
+        if caster and target and PS.showGrip then PS.showGrip(caster, target, data.heavy == true) end
+        if caster then caster:getEmitter():playSound(PS.humSound("Gritty")) end
+    end,
+}
+
+-- Meditate ----------------------------------------------------------------------------------------------------------
+
+-- A zombie (or a fighting NPC) near enough and in sight to break a meditation.
+function PS.meditationDisturbed(caster)
+    local near = SF.charactersInArea(caster:getX(), caster:getY(), caster:getZ(), PS.power("MeditateDisturbRadius"),
+        { except = caster, players = false, max = 1,
+            wants = function(c) return SF.isMindless(c) or (SF.npcInCombat and SF.npcInCombat(c) == true) end })
+    return near[1] ~= nil
+end
+
+-- Eases each stat by share of its whole range (MeditateCalmPerSecond percent a second).
+function PS.meditateTick(caster, seconds)
+    if PS.meditationDisturbed(caster) then
+        halo(caster, "UI_PS_Power_Meditate_Disturbed", false)
+        return false
+    end
+    local stats = caster:getStats()
+    local share = PS.power("MeditateCalmPerSecond") / 100 * seconds
+    for _, stat in ipairs({ CharacterStat.STRESS, CharacterStat.PANIC, CharacterStat.UNHAPPINESS }) do
+        local span = stat.getMaximumValue and (stat:getMaximumValue() - stat:getMinimumValue()) or 100
+        stats:remove(stat, span * share)
+    end
+end
+
+SF.registerChannel(PS.MEDITATE_ID, {
+    maxSeconds = function() return PS.power("MeditateSeconds") end,
+    endurancePerSecond = function() return -PS.power("MeditateEndurancePerSecond") end,
+    clientTick = function(caster, target, data, seconds) return PS.meditateTick(caster, seconds) end,
+})
+
+registerPower{
+    id = PS.MEDITATE_ID, name = "Meditate", range = 1, endurance = "MeditateEndurance", cooldown = "MeditateCooldown",
+    moves = { "ps.force_meditate" }, channelId = PS.MEDITATE_ID,
+    aim = function(character)
+        if PS.meditationDisturbed(character) then return false, "UI_PS_Power_Meditate_Disturbed" end
+        return character, {}
+    end,
+    server = function(caster, target, point, data)
+        SF.startChannel(caster, PS.MEDITATE_ID, nil, data)
+    end,
+    show = function(caster, target, point, data)
+        if caster and caster:isLocalPlayer() then
+            SF.followChannel(caster, PS.MEDITATE_ID, nil, data)
+            halo(caster, "UI_PS_Power_Meditate_Begin", true)
+        end
+        if caster and PS.showMeditate then PS.showMeditate(caster) end
+    end,
+}
+
+if Events and Events.OnTick then
+    Events.OnTick.Add(function()
+        if #equipping > 0 then PS.equipTick() end
+    end)
+end
+
+return PS

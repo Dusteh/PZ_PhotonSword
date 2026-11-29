@@ -24,7 +24,7 @@ from pathlib import Path
 
 import numpy as np
 
-import xfile
+from animlib import xfile
 from animlib import (DEFAULT_PZ, BREATH_SECONDS, CHEST_DEGREES, SHOULDER_DEGREES, SINK, Pose, _rodrigues,
                         rotation_between, solve_leg, solve_limb, write)
 from make_rest import ANIMS, GRIP_AT, GRIP_BASE, OUT, grip_of

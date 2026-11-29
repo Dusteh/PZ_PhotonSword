@@ -4,12 +4,12 @@
 --
 -- In the debug Lua console (single player, with the dev kits deployed):
 --   PSTest.run()            every suite of the mods that are loaded
---   PSTest.run("bandits")   suites whose name contains the text (any case)
+--   PSTest.run("bandits")   suites whose name contains the text (any case), or else tests whose name does
 --   PSTest.list()           the suites and their tests
 -- Results go to the console, to a halo over the player, and to Zomboid/Lua/PhotonSwordTests.log.
 --
--- Each mod's dev kit adds its own suite (PS_DevKitTest.lua here, PSF_DevKitTest.lua,
--- PSA_DevKitTest.lua, PSB_DevKitTest.lua), registered in PSTest.suites whatever order they load.
+-- Each mod's dev kit adds its own suite (PS_DevKitTest.lua here,
+-- PSA_DevKitTest.lua, PSB_DevKitTest.lua, PSE_DevKitTest.lua), registered in PSTest.suites whatever order they load.
 -- A test is a function(t), run as a coroutine on OnTick so it can wait for the game:
 --   t.ok(cond, msg) / t.eq(got, want, msg)   check (a failure is recorded, the test goes on)
 --   t.need(cond, msg)                        check, ending the test on failure
@@ -18,7 +18,7 @@
 --   t.waitFor(fn, ms)                        wait until fn() is true; returns whether it was
 --   t.sandbox(page, key, value)              set a sandbox option for this test
 --   t.stub(tbl, key, value)                  replace a field for this test
---   t.zombie(dx, dy)                         a docile zombie this many tiles from the player
+--   t.zombie(dx, dy)                         a docile zombie this many tiles from the player (kept from Bandits)
 --   t.item(type)                             a new item in the player's inventory
 --   t.guard(toward)                          the player's guard up, facing a character
 --   t.health() / t.mortal() / t.hurts()      player health; skip if it can't drop; heal after
@@ -99,6 +99,24 @@ local function context(test)
         t.stub(SandboxVars[page], key, value)
     end
 
+    -- Bandits empties the hands of every zombie that isn't a bandit, every update (BanditUpdate.lua's
+    -- UpdateZombies), which takes a test zombie's sword. Its update skips a zombie its
+    -- BanditCompatibility.IsReanimatedForGrappleOnly says yes to, so for this test only, that says yes to the test
+    -- zombies (and asks Bandits' own for everyone else). Undone after the test.
+    function t.shieldFromBandits(zombie)
+        local compat = BanditCompatibility
+        if type(compat) ~= "table" or type(compat.IsReanimatedForGrappleOnly) ~= "function" then return end
+        if not t.shielded then
+            t.shielded = {}
+            local original = compat.IsReanimatedForGrappleOnly
+            t.stub(compat, "IsReanimatedForGrappleOnly", function(z, ...)
+                if t.shielded[z] then return true end
+                return original(z, ...)
+            end)
+        end
+        t.shielded[zombie] = true
+    end
+
     function t.zombie(dx, dy)
         local p = t.player
         local x, y = math.floor(p:getX() + dx), math.floor(p:getY() + dy)
@@ -109,9 +127,15 @@ local function context(test)
         end
         t.need(zombie ~= nil, "couldn't spawn a test zombie")
         pcall(zombie.setUseless, zombie, true)
+        t.shieldFromBandits(zombie)
         zombie:setX(p:getX() + dx)
         zombie:setY(p:getY() + dy)
         t.cleanup(function()
+            -- Its statuses and pushes go first (the game hands removed bodies out again); a body another mod
+            -- has taken for one of its NPCs (A-Life's shells) is left alone.
+            local SFP = require "StyleFramework/SF_Powers"
+            if SFP.forgetCharacter then SFP.forgetCharacter(zombie) end
+            if zombie:getModData().ProjectALifeOwned then return end
             zombie:removeFromWorld()
             zombie:removeFromSquare()
         end)
@@ -138,15 +162,6 @@ local function context(test)
             local d = math.max(.01, math.sqrt(dx * dx + dy * dy))
             return dx / d, dy / d, .25
         end)
-    end
-
-    -- With Photon Sword Forms, a player whose Form guards gets the Form's rules (always blocks,
-    -- the meter). The core tests want Photon Sword's own.
-    function t.noForms()
-        local ok, PSF = pcall(require, "PhotonSwordForms/PSF_Settings")
-        if ok and type(PSF) == "table" and PSF.guardingForm then
-            t.stub(PSF, "guardingForm", function() return nil end)
-        end
     end
 
     -- The player's health now: the body parts' sum (the overall figure only catches up on the
@@ -207,6 +222,7 @@ local function report()
         local say = c.FAIL > 0 and HaloTextHelper.addBadText or HaloTextHelper.addGoodText
         say(player, "Photon Sword tests: " .. summary)
     end
+    PSTest.lastCounts = run.counts
     run = nil
 end
 
@@ -253,11 +269,22 @@ Events.OnTick.Add(function()
     if run then step() end
 end)
 
-local function matches(suite, filter)
-    return filter == nil or string.find(string.lower(suite.name), string.lower(filter), 1, true) ~= nil
+local function contains(text, filter)
+    return string.find(string.lower(text), string.lower(filter), 1, true) ~= nil
 end
 
-function PSTest.run(filter)
+-- A suite matches when its name holds the filter's text; otherwise its tests whose names hold it are run.
+local function matches(suite, filter)
+    if filter == nil or contains(suite.name, filter) then return true end
+    for _, test in ipairs(suite.tests) do
+        if contains(test.name, filter) then return true end
+    end
+    return false
+end
+
+-- PSTest.run(filter, except): `except` leaves out the tests whose names hold that text (testAll leaves out "duel:",
+-- the A-Life duels: minutes long, and they test A-Life's fighting more than ours).
+function PSTest.run(filter, except)
     if run then return print("[PSTest] A run is already going") end
     if not getPlayer() then return print("[PSTest] Load into a game first") end
     run = { queue = {}, index = 1, lines = {}, started = getTimestampMs(), counts = { PASS = 0, FAIL = 0, SKIP = 0 } }
@@ -268,13 +295,22 @@ function PSTest.run(filter)
             local available, why = true, nil
             if suite.available then available, why = suite.available() end
             if available then
-                for _, test in ipairs(suite.tests) do run.queue[#run.queue + 1] = { suite = suite, test = test } end
+                local whole = filter == nil or contains(suite.name, filter)
+                for _, test in ipairs(suite.tests) do
+                    if (whole or contains(test.name, filter)) and not (except and contains(test.name, except)) then
+                        run.queue[#run.queue + 1] = { suite = suite, test = test }
+                    end
+                end
             else
                 log("SKIP  " .. suite.name .. " (" .. tostring(why or "not loaded") .. ")")
             end
         end
     end
     log(#run.queue .. " tests queued")
+end
+
+function PSTest.busy()
+    return run ~= nil
 end
 
 function PSTest.list()
@@ -299,6 +335,18 @@ end
 ---------------------------------------------------------------------------------------------------
 
 local test = PSTest.suite("Photon Sword")
+
+-- Lights npc's held blade for the test. PS_NpcBlades darkens a blade it first sees out of a fight and puts one out
+-- CALM_MS after the fight, so npc counts as fighting too (PS.npcInCombat), or the loop could undo it mid-test.
+local function lightNpc(t, npc)
+    local inCombat = PS.npcInCombat
+    t.stub(PS, "npcInCombat", function(who, ...)
+        if who == npc then return true end
+        return inCombat(who, ...)
+    end)
+    PS.npcLit[npc] = true
+    t.cleanup(function() PS.npcLit[npc] = nil end)
+end
 
 local function blade(t, color)
     local item = t.item(PS.BLADE_TYPE)
@@ -401,7 +449,6 @@ test("NPC blade colors are stable", function(t)
 end)
 
 test("guard deflects a bullet back at the shooter", function(t)
-    t.noForms()
     local zombie = t.zombie(2, 0)
     t.wait(200)
     t.guard(zombie)
@@ -415,7 +462,6 @@ test("guard deflects a bullet back at the shooter", function(t)
 end)
 
 test("guard misses at 0% and from behind", function(t)
-    t.noForms()
     local zombie = t.zombie(2, 0)
     t.wait(200)
     t.guard(zombie)
@@ -431,7 +477,6 @@ test("guard misses at 0% and from behind", function(t)
 end)
 
 test("guard soaks a shotgun blast", function(t)
-    t.noForms()
     local zombie = t.zombie(2, 0)
     t.wait(200)
     t.guard(zombie)
@@ -445,8 +490,7 @@ test("guard soaks a shotgun blast", function(t)
     t.ok(math.abs(share - .4) < .001, "soaked share " .. tostring(share) .. ", want 0.4")
 end)
 
-test("guard blocks a photon sword strike", function(t)
-    t.noForms()
+test("guard parries a melee strike, any weapon's", function(t)
     local zombie = t.zombie(1.5, 0)
     t.wait(200)
     t.guard(zombie)
@@ -455,18 +499,43 @@ test("guard blocks a photon sword strike", function(t)
     t.sandbox("PhotonSword", "BlockChanceMax", 100)
     t.ok(PS.judgeBlow(zombie, t.player, sword), "a sure block didn't block")
     t.ok(PS.judgeLocalBlow(zombie, t.player, sword), "a sure block didn't block (client path)")
-    t.ok(not PS.judgeBlow(zombie, t.player, instanceItem("Base.Axe")), "blocked an axe")
+    t.ok(PS.judgeBlow(zombie, t.player, instanceItem("Base.Axe")), "didn't parry an axe (any melee weapon now)")
+    t.ok(not PS.judgeBlow(zombie, t.player, instanceItem("Base.Pistol")), "parried a pistol as a melee strike")
     t.sandbox("PhotonSword", "BlockPhotonSwords", false)
-    t.ok(not PS.judgeBlow(zombie, t.player, sword), "blocked with Guard Blocks Photon Swords off")
+    t.ok(not PS.judgeBlow(zombie, t.player, sword), "blocked with Guard Parries Melee Strikes off")
     t.sandbox("PhotonSword", "BlockPhotonSwords", true)
     t.sandbox("PhotonSword", "BlockChanceMin", 0)
     t.sandbox("PhotonSword", "BlockChanceMax", 0)
     t.ok(not PS.judgeBlow(zombie, t.player, sword), "blocked at 0%")
 end)
 
+test("the guard is Photon Sword's block ability", function(t)
+    local SFB = require "StyleFramework/SF_Block"
+    local p = t.player
+    t.need(SFB.isBlockAbility(PS.GUARD_ABILITY), "photonsword_guard isn't a block ability")
+    local sword = blade(t)
+    local pickWas = SFB.getGuardAbilityId(p)
+    t.cleanup(function() SFB.setGuardAbility(p, pickWas) SFB.setGuarding(p, false) end)
+    SFB.setGuardAbility(p, nil)
+    local auto = SFB.guardAbilityFor(p, sword)
+    t.ok(auto and auto.id == PS.GUARD_ABILITY, "with no pick, an ignited sword's guard is Photon Guard ("
+        .. tostring(auto and auto.id) .. ")")
+    local listed = false
+    for _, a in ipairs(SFB.getAbilities()) do if a.id == PS.GUARD_ABILITY then listed = true end end
+    t.ok(not listed and not SFB.setAbilitySlot(p, 1, PS.GUARD_ABILITY), "it stays out of the slots and their lists")
+    t.ok(SFB.setGuardAbility(p, "sf_block") and SFB.guardAbilityFor(p, sword).id == "sf_block",
+        "picking the framework's block takes it for the sword")
+    local handWas = p:getPrimaryHandItem()
+    t.cleanup(function() p:setPrimaryHandItem(handWas) end)
+    p:setPrimaryHandItem(sword)
+    SFB.setGuarding(p, true)
+    t.ok(PS.guardPickedElse(p), "with another pick and the Guard key up, the sword's own guard steps aside")
+    SFB.setGuardAbility(p, nil)
+    t.ok(not PS.guardPickedElse(p), "with Photon Guard in use, it doesn't")
+end)
+
 test("a sword block plays the parry", function(t)
     if isServer() then t.skip("the parry is noted on the clients") end
-    t.noForms()
     local zombie = t.zombie(1.5, 0)
     t.wait(200)
     t.guard(zombie)
@@ -479,17 +548,63 @@ test("a sword block plays the parry", function(t)
     t.ok(not PS.parrying(t.player, 850), "the parry didn't end")
 end)
 
+-- Where the running Lua was called from: "file:line" for up to four frames, outermost last. Uses the call-stack
+-- functions the game's own Lua debugger uses (LuaThreadWindow.lua), each checked first.
+local function callerOf()
+    if type(getCurrentCoroutine) ~= "function" or type(getCallframeTop) ~= "function"
+            or type(getCoroutineCallframeStack) ~= "function" or type(getFilenameOfCallframe) ~= "function" then
+        return "unknown (no call-stack functions)"
+    end
+    local co = getCurrentCoroutine()
+    local frames = {}
+    for i = getCallframeTop(co) - 1, 0, -1 do
+        local frame = getCoroutineCallframeStack(co, i)
+        local file = frame and getFilenameOfCallframe(frame)
+        if file and not tostring(file):find("PS_DevKitTest", 1, true) then
+            local line = type(getLineNumber) == "function" and getLineNumber(frame) or "?"
+            frames[#frames + 1] = tostring(file):match("[^/\\]+$") .. ":" .. tostring(line)
+            if #frames == 4 then break end
+        end
+    end
+    return #frames > 0 and table.concat(frames, " < ") or "unknown"
+end
+
+-- Watches Lua calls of setPrimaryHandItem(nil) on one zombie (through IsoZombie's class methods) until the test ends,
+-- noting where the first came from (watch.by). Java callers aren't seen: an emptied hand with nothing noted was
+-- emptied from Java (the game, or a Java mod). Returns nil when the methods can't be reached.
+local function watchHand(t, zombie)
+    local all = __classmetatables
+    local entry = type(all) == "table" and IsoZombie ~= nil and IsoZombie.class ~= nil and all[IsoZombie.class] or nil
+    local methods = type(entry) == "table" and entry.__index or nil
+    if type(methods) ~= "table" or type(methods.setPrimaryHandItem) ~= "function" then return nil end
+    local original = methods.setPrimaryHandItem
+    local watch = {}
+    methods.setPrimaryHandItem = function(self, item, ...)
+        if self == zombie and item == nil and not watch.by then watch.by = callerOf() end
+        return original(self, item, ...)
+    end
+    t.cleanup(function() methods.setPrimaryHandItem = original end)
+    return watch
+end
+
+local function emptiedBy(watch)
+    if not watch then return "couldn't watch the zombie's hand" end
+    return watch.by and ("emptied from Lua: " .. watch.by) or "not from Lua: Java (the game, or a Java mod)"
+end
+
 test("NPC with a lit sword blocks a player's strike", function(t)
     local npc = t.zombie(1.5, 0)
     t.wait(200)
     local npcSword, sword = blade(t, "Red"), blade(t)
     npc:setPrimaryHandItem(npcSword)
+    local watch = watchHand(t, npc)
     t.sandbox("PhotonSword", "NpcBlockChance", 100)
     npc:faceThisObject(t.player)
     t.ok(not PS.npcBlocks(t.player, npc, sword), "blocked with a dark blade")
     t.wait(400)
-    PS.npcLit[npc] = true
-    t.cleanup(function() PS.npcLit[npc] = nil end)
+    t.need(npc:getPrimaryHandItem() == npcSword, "something else took the test zombie's sword while it waited (held: "
+        .. tostring(npc:getPrimaryHandItem() and npc:getPrimaryHandItem():getFullType()) .. "; " .. emptiedBy(watch) .. ")")
+    lightNpc(t, npc)
     npc:faceThisObject(t.player)
     t.ok(PS.npcBlocks(t.player, npc, sword), "a sure NPC block didn't block")
     t.ok(PS.npcBlocks(t.player, npc, sword), "the same strike asked twice got another answer")
@@ -499,18 +614,71 @@ test("NPC with a lit sword blocks a player's strike", function(t)
     t.ok(not PS.npcBlocks(t.player, npc, sword), "blocked at 0%")
 end)
 
+-- Whether the npc's forward direction points at the player (within 60 degrees either side).
+local function facingPlayer(t, npc)
+    local f = npc:getForwardDirection()
+    local dx, dy = t.player:getX() - npc:getX(), t.player:getY() - npc:getY()
+    local len = math.sqrt(dx * dx + dy * dy)
+    if len < 0.01 then return true end
+    return (f:getX() * dx + f:getY() * dy) / len >= 0.5
+end
+
+-- What an NPC block needs, as one line for a failure: lit sword, lit flag, facing, standing, alive.
+local function blockState(t, npc)
+    return "ignited=" .. tostring(PS.isIgnited(npc:getPrimaryHandItem())) .. " lit=" .. tostring(PS.isNpcLit(npc)) ..
+        " facing=" .. tostring(facingPlayer(t, npc)) .. " onFloor=" .. tostring(npc:isOnFloor()) ..
+        " dead=" .. tostring(npc:isDead()) .. " blockSetting=" .. tostring(PS.deflectSetting("BlockPhotonSwords"))
+end
+
 test("an NPC's block plays the parry", function(t)
     local npc = t.zombie(1.5, 0)
     t.wait(200)
     npc:setPrimaryHandItem(blade(t, "Red"))
-    PS.npcLit[npc] = true
-    t.cleanup(function() PS.npcLit[npc] = nil end)
+    lightNpc(t, npc)
     t.sandbox("PhotonSword", "NpcBlockChance", 100)
     local played = nil
     local play = PS.playNpcParry
     t.stub(PS, "playNpcParry", function(who) played = who; return play(who) end)
-    npc:faceThisObject(t.player)
-    t.need(PS.npcBlocks(t.player, npc, blade(t)), "a sure NPC block didn't block")
+    -- PS.npcBlocks keeps an answer for NPC_BLOCK_MS (300 ms) per NPC and attacker: record anything else asking about
+    -- this NPC before the test does, so a failure names an earlier "no" it was handed back.
+    local asked = {}
+    local npcBlocks = PS.npcBlocks
+    t.stub(PS, "npcBlocks", function(attacker, who, weapon, ...)
+        local blocked = npcBlocks(attacker, who, weapon, ...)
+        if who == npc then
+            asked[#asked + 1] = { ms = getTimestampMs(), attacker = tostring(attacker),
+                weapon = tostring(weapon and weapon:getFullType()), blocked = blocked }
+        end
+        return blocked
+    end)
+    local function earlier()
+        if #asked == 0 then return "asked by nothing else" end
+        local now, parts = getTimestampMs(), {}
+        for _, a in ipairs(asked) do
+            parts[#parts + 1] = a.attacker .. " with " .. a.weapon .. " -> " .. tostring(a.blocked) .. " " .. (now - a.ms) .. " ms ago"
+        end
+        return "asked earlier: " .. table.concat(parts, "; ")
+    end
+    -- Held where it stands and turned to you until it faces you (left alone, the test zombie wandered off and turned
+    -- away, and a block it can't make failed the test).
+    local SFP = require "StyleFramework/SF_Powers"
+    SFP.applyStatus(npc, "frozen", 10000)
+    t.cleanup(function() SFP.clearStatus(npc, "frozen") end)
+    t.need(t.waitFor(function()
+        npc:faceThisObject(t.player)
+        return facingPlayer(t, npc)
+    end, 1500), "the test zombie wouldn't turn to face you")
+    local before = earlier()
+    local sword = blade(t)
+    if not npcBlocks(t.player, npc, sword) then
+        -- Everything the block needs, then a second ask once any kept answer (300 ms) has run out.
+        local state = blockState(t, npc) .. "; " .. before .. "; chance=" .. tostring(PS.deflectSetting("NpcBlockChance"))
+            .. " npcBody=" .. tostring(PS.isNpcBody(npc)) .. " swordIgnited=" .. tostring(PS.isIgnited(sword))
+            .. " dist=" .. string.format("%.2f", npc:DistTo(t.player))
+        t.wait(350)
+        t.need(false, "a sure NPC block didn't block (" .. state .. "); asked again 350 ms later: "
+            .. tostring(npcBlocks(t.player, npc, sword)) .. " (" .. blockState(t, npc) .. ")")
+    end
     t.ok(played == npc, "the block didn't play the parry")
     t.ok(PS.parrying(npc, 850), "the NPC's parry wasn't noted")
     t.eq(npc:getBumpType(), "PSParry", "the NPC's BumpType")
@@ -520,8 +688,7 @@ test("NPC vs NPC block uses its own chance", function(t)
     local npc, other = t.zombie(1.5, 0), t.zombie(3, 0)
     t.wait(200)
     npc:setPrimaryHandItem(blade(t, "Red"))
-    PS.npcLit[npc] = true
-    t.cleanup(function() PS.npcLit[npc] = nil end)
+    lightNpc(t, npc)
     local sword = blade(t)
     t.sandbox("PhotonSword", "NpcBlockChance", 0)
     t.sandbox("PhotonSword", "NpcVsNpcBlockChance", 100)
@@ -537,8 +704,7 @@ test("a player's strike on a blocking NPC is avoided", function(t)
     local npc = t.zombie(1.5, 0)
     t.wait(200)
     npc:setPrimaryHandItem(blade(t, "Red"))
-    PS.npcLit[npc] = true
-    t.cleanup(function() PS.npcLit[npc] = nil end)
+    lightNpc(t, npc)
     t.sandbox("PhotonSword", "NpcBlockChance", 100)
     -- The game can't read avoidDamage back, so watch Photon Sword's handler ask PS.npcBlocks about
     -- this hit; it avoids the damage whenever the answer is yes.
@@ -558,17 +724,74 @@ end)
 
 test("NPC blade lights for a fight and goes out after", function(t)
     local npc = t.zombie(2, 0)
+    -- A dead body leaves the holder scan dark but keeps its model, so a real NPC nearby (testAll brings them)
+    -- killing the test zombie looked like this failing (2026-11-27): its hits on it are avoided, and a death skips.
+    local function shield(attacker, target)
+        if target == npc and attacker ~= t.player then target:setAvoidDamage(true) end
+    end
+    Events.OnWeaponHitCharacter.Add(shield)
+    t.cleanup(function() Events.OnWeaponHitCharacter.Remove(shield) end)
+    local function alive(step)
+        if npc:isDead() then
+            local by = npc:getAttackedBy()
+            t.skip("the test zombie died " .. step .. " (last attacked by " .. tostring(by and (require("StyleFramework/SF_Npcs").npcKind(by) or by))
+                .. "): run PSTest away from NPCs")
+        end
+    end
     t.wait(200)
-    npc:setPrimaryHandItem(blade(t, "Purple"))
+    local given = blade(t, "Purple")
+    npc:setPrimaryHandItem(given)
+    local watch = watchHand(t, npc)
     local fighting = true
     PSTest.combat = PSTest.combat or setmetatable({}, { __mode = "k" })
     PSTest.combat[npc] = function() return fighting end
     t.cleanup(function() PSTest.combat[npc] = nil end)
-    t.ok(t.waitFor(function() return PS.isNpcLit(npc) end, 3000), "didn't ignite for a fight")
+    t.ok(t.waitFor(function() return PS.isNpcLit(npc) or not npc:getPrimaryHandItem() or npc:isDead() end, 3000),
+        "didn't ignite for a fight")
+    alive("before it lit")
+    t.need(npc:getPrimaryHandItem() ~= nil, "something else emptied the test zombie's hand (" .. emptiedBy(watch) .. ")")
     t.ok(npc:getPrimaryHandItem():getWeaponSprite() == "PhotonSword_Blade_Purple", "lit model isn't the blade")
     fighting = false
     t.ok(t.waitFor(function() return not PS.isNpcLit(npc) end, 8000), "didn't go out after the fight")
-    t.ok(npc:getPrimaryHandItem():getWeaponSprite() == "PhotonSword_Hilt", "dark model isn't the hilt")
+    alive("while lit (so it went out by dying, not by calming)")
+    t.need(npc:getPrimaryHandItem() ~= nil, "something else emptied the test zombie's hand (" .. emptiedBy(watch) .. ")")
+    -- The model follows within one update (100 ms): a fresh item in the hand is caught up then.
+    local function hilt() return npc:getPrimaryHandItem() and npc:getPrimaryHandItem():getWeaponSprite() == "PhotonSword_Hilt" end
+    if not t.waitFor(hilt, 600) then
+        alive("going dark")
+        local held = npc:getPrimaryHandItem()
+        local seen = PS.forEachNpcHolder(function() end)
+        t.ok(false, "dark model isn't the hilt (" .. tostring(held and held:getWeaponSprite()) .. "; same item: "
+            .. tostring(held == given) .. ", ignited: " .. tostring(PS.isIgnited(held)) .. ", lit: "
+            .. tostring(PS.isNpcLit(npc)) .. ", in the holder scan: " .. tostring(seen[npc] == true) .. ")")
+    end
+end)
+
+test("NPC that dies with its blade lit goes dark; a player who equips it sees it lit", function(t)
+    local npc = t.zombie(2, 0)
+    t.wait(200)
+    local given = blade(t, "Purple")
+    npc:setPrimaryHandItem(given)
+    PSTest.combat = PSTest.combat or setmetatable({}, { __mode = "k" })
+    PSTest.combat[npc] = function() return true end
+    t.cleanup(function() PSTest.combat[npc] = nil end)
+    t.need(t.waitFor(function() return PS.isNpcLit(npc) end, 3000), "the test zombie's blade didn't light for a fight")
+    npc:Kill(nil)
+    t.need(npc:isDead(), "couldn't kill the test zombie")
+    t.ok(t.waitFor(function() return given:getWeaponSprite() == "PhotonSword_Hilt" end, 600),
+        "the dead NPC's blade still shows " .. tostring(given:getWeaponSprite()))
+    t.ok(not PS.isNpcLit(npc), "the dead NPC still counts as lit")
+    -- Looted: in your hand it shows lit again (PS.catchUpHeldModel on OnEquipPrimary).
+    local p = t.player
+    local was = p:getPrimaryHandItem()
+    t.cleanup(function() p:setPrimaryHandItem(was) end)
+    if given:getContainer() ~= p:getInventory() then
+        if given:getContainer() then given:getContainer():Remove(given) end
+        p:getInventory():AddItem(given)
+    end
+    p:setPrimaryHandItem(given)
+    t.ok(given:getWeaponSprite() == "PhotonSword_Blade_Purple", "in your hand it shows " .. tostring(given:getWeaponSprite()))
+    print("[PSTest]         its corpse is left 2 tiles east: check it shows the hilt, not a lit blade")
 end)
 
 test("a held blade stays clean", function(t)
@@ -594,8 +817,411 @@ test("a lit blade drains its battery", function(t)
     t.ok(t.waitFor(function() return PS.getCharge(item) < 1 end, 30000), "charge didn't drop within an in-game minute")
 end, 40000)
 
--- Lets the lit/dark test report combat for its own zombie.
-PS.addNpcCombatSource(function(zombie)
-    local fn = PSTest.combat and PSTest.combat[zombie]
-    return fn ~= nil and fn()
+---------------------------------------------------------------------------------------------------
+-- Photon powers (PS_Powers.lua), standing in the open with a clear tile or two ahead
+---------------------------------------------------------------------------------------------------
+
+local powerTest = PSTest.suite("Photon Powers")
+local SFP = require "StyleFramework/SF_Powers"
+require "PhotonSword/PS_Powers"
+
+-- Ready to use a power now: full endurance, no cooldown, powers known, heavy mode as asked.
+local function powerReady(t, heavy)
+    local stats = t.player:getStats()
+    local was = stats:get(CharacterStat.ENDURANCE)
+    stats:set(CharacterStat.ENDURANCE, 1)
+    t.cleanup(function() stats:set(CharacterStat.ENDURANCE, was) end)
+    for _, key in ipairs({ "PushCooldown", "PullCooldown", "ThrowCooldown" }) do t.sandbox("PhotonSword", key, 0) end
+    t.sandbox("PhotonSword", "PowersKnown", true)
+    t.stub(SFP, "isHeavyMode", function() return heavy == true end)
+end
+
+-- A zombie 2 tiles the way the player faces, or the test skips if the line there isn't clear.
+local function zombieAhead(t)
+    local p = t.player
+    local dir = p:getForwardDirection()
+    local dx, dy = dir:getX() * 2, dir:getY() * 2
+    if not SFP.clearLine(p:getX(), p:getY(), p:getX() + dx, p:getY() + dy, math.floor(p:getZ())) then
+        t.skip("something is in the way 2 tiles ahead; face open ground")
+    end
+    return t.zombie(dx, dy)
+end
+
+powerTest("each power is learned from its holo (or known by everyone)", function(t)
+    local p = t.player
+    t.sandbox("PhotonSword", "PowersKnown", false)
+    for _, power in ipairs(PS.POWERS) do
+        local was = p:isRecipeKnown(power.learn)
+        t.cleanup(function() PSDevKit.setPowerKnown(p, power.learn, was) end)
+        t.need(PSDevKit.setPowerKnown(p, power.learn, false), "couldn't forget " .. power.learn)
+        t.ok(not SFP.knowsAbility(p, power.id), power.id .. " is known without its holo")
+        local holo = t.item(power.holo)
+        t.ok(holo:getLearnedRecipes() ~= nil and holo:getLearnedRecipes():contains(power.learn),
+            power.holo .. " doesn't teach " .. power.learn)
+        t.need(PSDevKit.setPowerKnown(p, power.learn, true), "couldn't learn " .. power.learn)
+        t.ok(SFP.knowsAbility(p, power.id), power.id .. " isn't known after learning " .. power.learn)
+    end
+    PSDevKit.setPowerKnown(p, PS.POWERS[1].learn, false)
+    t.sandbox("PhotonSword", "PowersKnown", true)
+    t.ok(SFP.knowsAbility(p, PS.PUSH_ID), "Push isn't known with Known by Everyone on")
 end)
+
+powerTest("push throws a zombie ahead back", function(t)
+    powerReady(t, false)
+    local zombie = zombieAhead(t)
+    local p = t.player
+    local before = zombie:DistTo(p)
+    local ok, why = SFP.useAbility(p, PS.PUSH_ID)
+    t.need(ok, "Push refused (" .. tostring(why) .. ")")
+    t.ok(t.waitFor(function() return zombie:DistTo(p) >= before + 1.5 end, 2000),
+        string.format("the zombie wasn't thrown back (%.1f -> %.1f tiles)", before, zombie:DistTo(p)))
+end)
+
+powerTest("a heavy push knocks a zombie down", function(t)
+    powerReady(t, true)
+    local zombie = zombieAhead(t)
+    local p = t.player
+    local before = zombie:DistTo(p)
+    local ok, why = SFP.useAbility(p, PS.PUSH_ID)
+    t.need(ok, "heavy Push refused (" .. tostring(why) .. ")")
+    t.ok(t.waitFor(function() return zombie:isKnockedDown() or zombie:isOnFloor() end, 2000),
+        "the zombie stayed on its feet")
+    t.ok(zombie:DistTo(p) >= before + 1.5, string.format("the zombie wasn't thrown back (%.1f -> %.1f tiles)", before,
+        zombie:DistTo(p)))
+end)
+
+-- Holds an item 2 tiles ahead (on the floor) for Pull, with the player's hands emptied for the test.
+local function emptyHands(t)
+    local p = t.player
+    local primary, secondary = p:getPrimaryHandItem(), p:getSecondaryHandItem()
+    p:setPrimaryHandItem(nil)
+    p:setSecondaryHandItem(nil)
+    t.cleanup(function()
+        p:setPrimaryHandItem(primary)
+        p:setSecondaryHandItem(secondary)
+    end)
+end
+
+local function aimAt(t, fn)
+    t.stub(SFP, "abilityAimPoint", function(character)
+        local x, y, target = fn()
+        return { x = x, y = y, z = math.floor(character:getZ()), aimed = true, target = target }
+    end)
+end
+
+powerTest("pull brings a floor item into your hands", function(t)
+    powerReady(t, false)
+    emptyHands(t)
+    local p = t.player
+    local dir = p:getForwardDirection()
+    local x, y = p:getX() + dir:getX() * 2, p:getY() + dir:getY() * 2
+    if not SFP.clearLine(p:getX(), p:getY(), x, y, math.floor(p:getZ())) then t.skip("face open ground") end
+    local square = getCell():getGridSquare(math.floor(x), math.floor(y), math.floor(p:getZ()))
+    t.need(square ~= nil, "no square 2 tiles ahead")
+    local item = square:AddWorldInventoryItem("Base.KitchenKnife", x - math.floor(x), y - math.floor(y), 0)
+    t.need(item ~= nil, "couldn't drop a knife ahead")
+    t.cleanup(function()
+        if item:getContainer() then item:getContainer():Remove(item) end
+        local w = item:getWorldItem()
+        if w then w:getSquare():transmitRemoveItemFromSquare(w) w:removeFromWorld() w:removeFromSquare() end
+    end)
+    aimAt(t, function() return x, y end)
+    local ok, why = SFP.useAbility(p, PS.PULL_ID)
+    t.need(ok, "Pull refused (" .. tostring(why) .. ")")
+    t.ok(t.waitFor(function() return p:getPrimaryHandItem() == item end, 4000),
+        "the knife isn't in your hand (in inventory: " .. tostring(item:getContainer() == p:getInventory()) .. ")")
+end, 10000)
+
+powerTest("pull takes a zombie's weapon at a sure chance, and fails at none", function(t)
+    powerReady(t, false)
+    emptyHands(t)
+    local p = t.player
+    local zombie = zombieAhead(t)
+    local knife = instanceItem("Base.KitchenKnife")
+    zombie:setPrimaryHandItem(knife)
+    aimAt(t, function() return zombie:getX(), zombie:getY(), zombie end)
+    t.sandbox("PhotonSword", "PullHeldChance", 0)
+    t.sandbox("PhotonSword", "PullChancePerNimble", 0)
+    t.sandbox("PhotonSword", "PullHeavyBonus", 0)
+    local ok, why = SFP.useAbility(p, PS.PULL_ID)
+    t.need(ok, "Pull refused (" .. tostring(why) .. ")")
+    t.wait(600)
+    t.ok(zombie:getPrimaryHandItem() == knife, "at no chance, the zombie kept its knife")
+    -- Sure: the chance itself, past its 95% cap (a capped "sure" pull failed one run in twenty).
+    t.stub(PS, "pullChance", function() return 100 end)
+    ok, why = SFP.useAbility(p, PS.PULL_ID)
+    t.need(ok, "second Pull refused (" .. tostring(why) .. ")")
+    t.ok(t.waitFor(function() return p:getPrimaryHandItem() == knife end, 4000), "the knife isn't in your hand")
+    t.ok(zombie:getPrimaryHandItem() == nil, "the zombie still holds it")
+    t.cleanup(function() if knife:getContainer() then knife:getContainer():Remove(knife) end end)
+end, 10000)
+
+powerTest("blade throw strikes a zombie ahead and the weapon stays yours", function(t)
+    powerReady(t, false)
+    emptyHands(t)
+    local p = t.player
+    local blade = t.item(PS.BLADE_TYPE)
+    p:setPrimaryHandItem(blade)
+    p:setSecondaryHandItem(blade)
+    local zombie = zombieAhead(t)
+    local health = zombie:getHealth()
+    aimAt(t, function() return zombie:getX(), zombie:getY(), zombie end)
+    local ok, why = SFP.useAbility(p, PS.THROW_ID)
+    t.need(ok, "Blade Throw refused (" .. tostring(why) .. ")")
+    t.ok(t.waitFor(function() return zombie:isDead() or zombie:getHealth() < health end, 2000), "the zombie wasn't struck")
+    t.ok(t.waitFor(function() return p:getPrimaryHandItem() == blade end, 2000), "the photon sword isn't back in your hand")
+end, 10000)
+
+powerTest("blade throw needs an ignited photon sword in hand", function(t)
+    powerReady(t, false)
+    emptyHands(t)
+    local ok, why = SFP.useAbility(t.player, PS.THROW_ID)
+    t.ok(not ok and why == "UI_PS_Power_Throw_NoBlade", "empty hands threw anyway (" .. tostring(why) .. ")")
+    local machete = t.item("Base.Machete")
+    t.player:setPrimaryHandItem(machete)
+    ok, why = SFP.useAbility(t.player, PS.THROW_ID)
+    t.ok(not ok and why == "UI_PS_Power_Throw_NoBlade", "plain machete threw anyway (" .. tostring(why) .. ")")
+end)
+
+powerTest("grip holds a zombie while kept up, and lets go when used again", function(t)
+    powerReady(t, false)
+    t.sandbox("PhotonSword", "GripCooldown", 0)
+    local p = t.player
+    local zombie = zombieAhead(t)
+    aimAt(t, function() return zombie:getX(), zombie:getY(), zombie end)
+    local ok, why = SFP.useAbility(p, PS.GRIP_ID)
+    t.need(ok, "Grip refused (" .. tostring(why) .. ")")
+    t.ok(t.waitFor(function() return SFP.hasStatus(zombie, "frozen") and SFP.isChanneling(p, PS.GRIP_ID) end, 1000),
+        "the zombie isn't held")
+    local before = p:getStats():get(CharacterStat.ENDURANCE)
+    t.wait(1200)
+    t.ok(SFP.hasStatus(zombie, "frozen"), "the hold lapsed while kept up")
+    if not (p.isGodMod and p:isGodMod()) then
+        t.ok(p:getStats():get(CharacterStat.ENDURANCE) < before - 0.03, "holding cost no endurance")
+    end
+    ok = SFP.useAbility(p, PS.GRIP_ID)
+    t.ok(ok and not SFP.isChanneling(p, PS.GRIP_ID), "using it again didn't let go")
+    t.ok(t.waitFor(function() return not SFP.hasStatus(zombie, "frozen") end, 1000), "the zombie is still held")
+end, 10000)
+
+powerTest("grip chokes an NPC (any NPC mod)", function(t)
+    powerReady(t, false)
+    t.sandbox("PhotonSword", "GripCooldown", 0)
+    t.sandbox("PhotonSword", "GripNpcDamage", 10)
+    local p = t.player
+    local npc
+    SFP.forEachNpc(function(o) if not npc and o:DistTo(p) <= 6 then npc = o end end)
+    if not npc then t.skip("no NPC within 6 tiles") end
+    aimAt(t, function() return npc:getX(), npc:getY(), npc end)
+    local health = npc:getHealth()
+    local ok, why = SFP.useAbility(p, PS.GRIP_ID)
+    t.need(ok, "Grip refused (" .. tostring(why) .. ")")
+    t.ok(t.waitFor(function() return SFP.hasStatus(npc, "frozen") end, 1000), "the NPC (" .. tostring(SFP.npcKind(npc))
+        .. ") isn't held")
+    t.wait(2300)
+    t.ok(npc:isDead() or npc:getHealth() < health or (npc:getBodyDamage() and npc:getBodyDamage():getOverallBodyHealth() < 100),
+        "the NPC wasn't choked")
+    SFP.useAbility(p, PS.GRIP_ID)
+end, 10000)
+
+powerTest("meditate eases panic and stops when used again", function(t)
+    powerReady(t, false)
+    t.sandbox("PhotonSword", "MeditateCooldown", 0)
+    t.sandbox("PhotonSword", "MeditateCalmPerSecond", 10)
+    local p = t.player
+    if PS.meditationDisturbed(p) then t.skip("a zombie is near; meditate somewhere quiet") end
+    local stats = p:getStats()
+    local was = stats:get(CharacterStat.PANIC)
+    stats:set(CharacterStat.PANIC, 80)
+    t.cleanup(function() stats:set(CharacterStat.PANIC, was) end)
+    local ok, why = SFP.useAbility(p, PS.MEDITATE_ID)
+    t.need(ok, "Meditate refused (" .. tostring(why) .. ")")
+    t.wait(1500)
+    t.ok(stats:get(CharacterStat.PANIC) < 75, string.format("panic didn't ease (%.0f)", stats:get(CharacterStat.PANIC)))
+    t.ok(SFP.isChanneling(p, PS.MEDITATE_ID), "the meditation ended by itself")
+    SFP.useAbility(p, PS.MEDITATE_ID)
+    t.ok(not SFP.isChanneling(p, PS.MEDITATE_ID), "using it again didn't stop it")
+end, 10000)
+
+powerTest("push leaves a zombie behind you alone", function(t)
+    powerReady(t, false)
+    local p = t.player
+    local dir = p:getForwardDirection()
+    local zombie = t.zombie(-dir:getX() * 2, -dir:getY() * 2)
+    local x, y = zombie:getX(), zombie:getY()
+    local ok, why = SFP.useAbility(p, PS.PUSH_ID)
+    t.need(ok, "Push refused (" .. tostring(why) .. ")")
+    t.wait(800)
+    t.ok(math.abs(zombie:getX() - x) + math.abs(zombie:getY() - y) < 0.5, "the zombie behind was pushed")
+end)
+
+-- The further powers (PS_PowersMore.lua) --------------------------------------------------------------------------
+
+require "PhotonSword/PS_PowersMore"
+
+-- The nearest NPC within range that the powers can reach: in sight (a wall between and they refuse, rightly).
+local function nearNpc(t, range)
+    local p, npc, hidden = t.player, nil, 0
+    local z = math.floor(p:getZ())
+    SFP.forEachNpc(function(o)
+        if o:isDead() or o:DistTo(p) > range then return end
+        if not SFP.clearLine(p:getX(), p:getY(), o:getX(), o:getY(), z) then hidden = hidden + 1 return end
+        if not npc or o:DistTo(p) < npc:DistTo(p) then npc = o end
+    end)
+    if not npc then
+        t.skip("no NPC in sight within " .. range .. " tiles" .. (hidden > 0 and (" (" .. hidden .. " behind walls)") or ""))
+    end
+    return npc
+end
+
+local function ready(t, heavy, cooldown)
+    powerReady(t, heavy)
+    t.sandbox("PhotonSword", cooldown, 0)
+end
+
+powerTest("leap carries you 3 tiles ahead (and back after)", function(t)
+    ready(t, false, "LeapCooldown")
+    local p = t.player
+    local dir = p:getForwardDirection()
+    local x0, y0, z0 = p:getX(), p:getY(), p:getZ()
+    local tx, ty = x0 + dir:getX() * 3, y0 + dir:getY() * 3
+    if not SFP.clearLine(x0, y0, tx, ty, math.floor(z0)) then t.skip("face 3 tiles of open ground") end
+    t.cleanup(function() p:teleportTo(x0, y0, z0) end)
+    aimAt(t, function() return tx, ty end)
+    local ok, why = SFP.useAbility(p, PS.LEAP_ID)
+    t.need(ok, "Leap refused (" .. tostring(why) .. ")")
+    t.ok(t.waitFor(function() return (p:getX() - tx) ^ 2 + (p:getY() - ty) ^ 2 < 0.5 end, 2000),
+        string.format("you didn't land there (%.1f tiles off)", math.sqrt((p:getX() - tx) ^ 2 + (p:getY() - ty) ^ 2)))
+end)
+
+powerTest("rush runs as a channel and stops when used again", function(t)
+    ready(t, false, "RushCooldown")
+    local p = t.player
+    local ok, why = SFP.useAbility(p, PS.RUSH_ID)
+    t.need(ok, "Rush refused (" .. tostring(why) .. ")")
+    t.ok(t.waitFor(function() return SFP.isChanneling(p, PS.RUSH_ID) end, 1000), "Rush didn't start")
+    -- Walk while it runs to feel it: this only checks it starts and stops.
+    SFP.useAbility(p, PS.RUSH_ID)
+    t.ok(not SFP.isChanneling(p, PS.RUSH_ID), "using it again didn't stop it")
+end)
+
+powerTest("suggestion refuses a zombie and calms an NPC", function(t)
+    ready(t, false, "SuggestionCooldown")
+    local p = t.player
+    local zombie = zombieAhead(t)
+    aimAt(t, function() return zombie:getX(), zombie:getY(), zombie end)
+    local ok, why = SFP.useAbility(p, PS.SUGGESTION_ID)
+    t.ok(not ok and why == "UI_PS_Power_Mindless", "Suggestion took on a zombie (" .. tostring(why) .. ")")
+    local npc = nearNpc(t, 8)
+    aimAt(t, function() return npc:getX(), npc:getY(), npc end)
+    ok, why = SFP.useAbility(p, PS.SUGGESTION_ID)
+    t.need(ok, "Suggestion refused (" .. tostring(why) .. ")")
+    t.cleanup(function() SFP.clearStatus(npc, "calm") end)
+    t.ok(t.waitFor(function() return SFP.hasStatus(npc, "calm") end, 1500), "the NPC (" .. tostring(SFP.npcKind(npc))
+        .. ") isn't calm")
+end)
+
+powerTest("sense outlines a zombie 3 tiles away", function(t)
+    ready(t, false, "SenseCooldown")
+    t.zombie(3, 0)
+    local ok, why = SFP.useAbility(t.player, PS.SENSE_ID)
+    t.need(ok, "Sense refused (" .. tostring(why) .. ")")
+    t.ok(t.waitFor(function() return SFP.sensed and SFP.sensed(t.player) >= 1 end, 1000), "nothing sensed")
+end)
+
+powerTest("storm strikes a zombie ahead and arcs to one beside it", function(t)
+    ready(t, false, "StormCooldown")
+    local p = t.player
+    local first = zombieAhead(t)
+    local dir = p:getForwardDirection()
+    local second = t.zombie(dir:getX() * 2 - dir:getY(), dir:getY() * 2 + dir:getX())
+    local h1, h2 = first:getHealth(), second:getHealth()
+    aimAt(t, function() return first:getX(), first:getY(), first end)
+    local ok, why = SFP.useAbility(p, PS.STORM_ID)
+    t.need(ok, "Storm refused (" .. tostring(why) .. ")")
+    t.ok(t.waitFor(function() return first:getHealth() < h1 or first:isDead() end, 1500), "the first wasn't struck")
+    t.ok(second:getHealth() < h2 or second:isDead(), "it didn't arc to the second")
+end)
+
+powerTest("drain refuses a zombie, and takes from an NPC to heal you", function(t)
+    ready(t, false, "DrainCooldown")
+    local p = t.player
+    local zombie = zombieAhead(t)
+    aimAt(t, function() return zombie:getX(), zombie:getY(), zombie end)
+    local ok, why = SFP.useAbility(p, PS.DRAIN_ID)
+    t.ok(not ok and why == "UI_PS_Power_Drain_Zombie", "Drain took from a zombie (" .. tostring(why) .. ")")
+    local npc = nearNpc(t, 5)
+    local body = p:getBodyDamage()
+    PSDevKit.loseHealth(p, 30)
+    t.cleanup(function() body:RestoreToFullHealth() end)
+    local before = body:getOverallBodyHealth()
+    aimAt(t, function() return npc:getX(), npc:getY(), npc end)
+    ok, why = SFP.useAbility(p, PS.DRAIN_ID)
+    t.need(ok, "Drain refused (" .. tostring(why) .. ")")
+    t.ok(t.waitFor(function() return body:getOverallBodyHealth() > before end, 1500), "you weren't healed")
+end)
+
+powerTest("fear sends a near NPC fleeing, never a zombie", function(t)
+    ready(t, false, "FearCooldown")
+    local p = t.player
+    local zombie = t.zombie(2, 0)
+    local npc = nearNpc(t, 6)
+    t.cleanup(function() SFP.clearStatus(npc, "fleeing") end)
+    local ok, why = SFP.useAbility(p, PS.FEAR_ID)
+    t.need(ok, "Fear refused (" .. tostring(why) .. ")")
+    t.ok(t.waitFor(function() return SFP.hasStatus(npc, "fleeing") end, 1500), "the NPC (" .. tostring(SFP.npcKind(npc))
+        .. ") isn't fleeing (in sight?)")
+    t.ok(not SFP.hasStatus(zombie, "fleeing"), "the zombie was frightened")
+end)
+
+powerTest("PSDevKit.holos gives a holo of each power", function(t)
+    local inv = t.player:getInventory()
+    local before = inv:getItems():size()
+    t.cleanup(function()
+        local items = inv:getItems()
+        for i = items:size() - 1, before, -1 do inv:Remove(items:get(i)) end
+    end)
+    PSDevKit.holos()
+    for _, power in ipairs(PS.POWERS) do
+        t.ok(inv:getFirstTypeRecurse(power.holo) ~= nil, "no " .. power.holo)
+    end
+end)
+
+powerTest("PSDevKit.spawnNpc brings an NPC within 8 tiles", function(t)
+    if SFDevKit.nearestNpc(t.player, 8) then t.skip("an NPC is already near") end
+    local r, why = PSDevKit.spawnNpc()
+    if not r then t.skip(tostring(why)) end
+    t.ok(t.waitFor(function() return SFDevKit.nearestNpc(t.player, 8) ~= nil end, 8000), "no NPC arrived")
+end, 12000)
+
+powerTest("PSDevKit.setup learns every power and leaves health to drain back", function(t)
+    local p = t.player
+    t.cleanup(function() p:getBodyDamage():RestoreToFullHealth() end)
+    local before = p:getBodyDamage():getOverallBodyHealth()
+    PSDevKit.setup()
+    for _, power in ipairs(PS.POWERS) do t.ok(p:isRecipeKnown(power.learn), power.id .. " isn't learned") end
+    local now = p:getBodyDamage():getOverallBodyHealth()
+    t.ok(now < before - 5, "health wasn't lowered")
+    t.ok(now >= PSDevKit.HEALTH_FLOOR - 1, string.format("health went below the safe floor (%.1f)", now))
+end)
+
+powerTest("Force-power animations and visual effects hooks are registered", function(t)
+    local p = t.player
+    t.ok(type(PS.POWER_MOVES) == "table" and #PS.POWER_MOVES == 9, "expected 9 Force-power moves")
+    for _, fn in ipairs({ "showPush", "showPull", "showThrow", "showGrip", "showMeditate",
+            "showLeap", "showRush", "showSuggestion", "showSense", "showStorm", "showDrain", "showFear" }) do
+        t.ok(type(PS[fn]) == "function", "missing visual hook PS." .. fn)
+    end
+    local clip = PS.playPowerAnim(p, PS.PUSH_ID, { "ps.force_push" })
+    t.ok(clip == "PS_ForcePush", "playPowerAnim returned " .. tostring(clip))
+    PS.showPush(p, 1, 0, PS.pushShape(false), false)
+    t.wait(250)
+end)
+
+-- Lets the lit/dark test report combat for its own zombie (a plain zombie: no NPC mod's signs apply).
+local npcInCombat = PS.npcInCombat
+function PS.npcInCombat(zombie)
+    local fn = PSTest.combat and PSTest.combat[zombie]
+    if fn ~= nil then return fn() end
+    return npcInCombat(zombie)
+end

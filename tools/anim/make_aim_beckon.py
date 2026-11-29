@@ -15,7 +15,7 @@ from pathlib import Path
 
 import numpy as np
 
-import xfile
+from animlib import xfile
 from animlib import DEFAULT_PZ, Pose, write
 from make_guard import elbow
 from make_ready import (BECKON_ARC, BECKON_CURL, BECKON_CURL_SECONDS, BECKON_CURLS, BECKON_ELBOW, BECKON_LIFT,
