@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Photon Sword's Force Fear cower animation (strafe): plays PS_ForceCower (crouched, shielding head)
+     while PSFearCower=true on IsoSurvivor/NPCs. Written by tools/gen_power_animsets.py. -->
+<animNode>
+	<m_Name>PSForceCower</m_Name>
+	<m_AnimName>PS_ForceCower</m_AnimName>
+	<m_Looped>true</m_Looped>
+	<m_Priority>275</m_Priority>
+	<m_ConditionPriority>150</m_ConditionPriority>
+	<m_BlendTime>0.12</m_BlendTime>
+	<m_BlendOutTime>0.18</m_BlendOutTime>
+	<m_StopAnimOnExit>true</m_StopAnimOnExit>
+	<m_SyncTrackingEnabled>false</m_SyncTrackingEnabled>
+	<m_Conditions><m_Name>PSFearCower</m_Name><m_Type>BOOL</m_Type><m_Value>true</m_Value></m_Conditions>
+	<m_SubStateBoneWeights><boneName>Bip01</boneName><weight>1</weight></m_SubStateBoneWeights>
+</animNode>

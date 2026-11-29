@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Photon Sword: the style's sneak pose "photonsword.sneak" (sneaking), held with Style Framework's SFSneakPose. Our own node
+     naming this mod's clip PS_RestSneak. Written by tools/gen_style_animsets.py. -->
+<animNode>
+	<m_Name>PSSneakPose</m_Name>
+	<m_AnimName>PS_RestSneak</m_AnimName>
+	<m_Priority>260</m_Priority>
+	<m_ConditionPriority>100</m_ConditionPriority>
+	<m_Looped>true</m_Looped>
+	<m_BlendTime>0.22</m_BlendTime>
+	<m_BlendOutTime>0.22</m_BlendOutTime>
+	<m_Conditions><m_Name>SFSneakPose</m_Name><m_Type>STRING</m_Type><m_Value>photonsword.sneak</m_Value></m_Conditions>
+	<m_Conditions><m_Name>sneaking</m_Name><m_Type>BOOL</m_Type><m_Value>true</m_Value></m_Conditions>
+</animNode>

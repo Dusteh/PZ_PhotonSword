@@ -16,8 +16,8 @@ import numpy as np
 from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Vector
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import xfile  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "common"))
+from pzanim import xfile  # noqa: E402
 
 args = sys.argv[sys.argv.index("--") + 1:]
 clip, hilt_mesh, blade_mesh, out = args[:4]

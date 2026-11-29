@@ -16,8 +16,8 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import xfile  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "common"))
+from pzanim import xfile  # noqa: E402
 
 args = sys.argv[sys.argv.index("--") + 1:]
 clip, prefix = args[0], args[1]

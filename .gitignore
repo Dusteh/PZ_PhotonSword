@@ -2,3 +2,4 @@ __pycache__/
 *.pyc
 releases/
 */Contents/mods/*/42/java/*.jar
+.working/

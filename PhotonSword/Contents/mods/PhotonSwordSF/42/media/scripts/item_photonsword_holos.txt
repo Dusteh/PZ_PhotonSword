@@ -1,0 +1,132 @@
+module PhotonSword
+{
+    imports
+    {
+        Base
+    }
+
+    /* Holos: each teaches one photon power (shared/PhotonSword/PS_Powers.lua). Read with the game's own Read action,
+       like a recipe magazine: LearnedRecipes names the power, and the game saves it with the character and syncs it
+       in multiplayer. No model of their own: on the floor they show their icon (tools/gen_art.py). Found rarely
+       among Japanese weapons, antiques and electronics (lua/server/PhotonSword/PS_Distributions.lua). */
+
+    item HoloPush
+    {
+        DisplayCategory = RecipeResource,
+        ItemType = base:literature,
+        Weight = 0.3,
+        Icon = PS_HoloPush,
+        LearnedRecipes = PS_Power_Push,
+        BoredomChange = -10,
+    }
+
+    item HoloPull
+    {
+        DisplayCategory = RecipeResource,
+        ItemType = base:literature,
+        Weight = 0.3,
+        Icon = PS_HoloPull,
+        LearnedRecipes = PS_Power_Pull,
+        BoredomChange = -10,
+    }
+
+    item HoloThrow
+    {
+        DisplayCategory = RecipeResource,
+        ItemType = base:literature,
+        Weight = 0.3,
+        Icon = PS_HoloThrow,
+        LearnedRecipes = PS_Power_Throw,
+        BoredomChange = -10,
+    }
+
+    item HoloGrip
+    {
+        DisplayCategory = RecipeResource,
+        ItemType = base:literature,
+        Weight = 0.3,
+        Icon = PS_HoloGrip,
+        LearnedRecipes = PS_Power_Grip,
+        BoredomChange = -10,
+    }
+
+    item HoloMeditate
+    {
+        DisplayCategory = RecipeResource,
+        ItemType = base:literature,
+        Weight = 0.3,
+        Icon = PS_HoloMeditate,
+        LearnedRecipes = PS_Power_Meditate,
+        BoredomChange = -10,
+    }
+
+    item HoloLeap
+    {
+        DisplayCategory = RecipeResource,
+        ItemType = base:literature,
+        Weight = 0.3,
+        Icon = PS_HoloLeap,
+        LearnedRecipes = PS_Power_Leap,
+        BoredomChange = -10,
+    }
+
+    item HoloRush
+    {
+        DisplayCategory = RecipeResource,
+        ItemType = base:literature,
+        Weight = 0.3,
+        Icon = PS_HoloRush,
+        LearnedRecipes = PS_Power_Rush,
+        BoredomChange = -10,
+    }
+
+    item HoloSuggestion
+    {
+        DisplayCategory = RecipeResource,
+        ItemType = base:literature,
+        Weight = 0.3,
+        Icon = PS_HoloSuggestion,
+        LearnedRecipes = PS_Power_Suggestion,
+        BoredomChange = -10,
+    }
+
+    item HoloSense
+    {
+        DisplayCategory = RecipeResource,
+        ItemType = base:literature,
+        Weight = 0.3,
+        Icon = PS_HoloSense,
+        LearnedRecipes = PS_Power_Sense,
+        BoredomChange = -10,
+    }
+
+    item HoloStorm
+    {
+        DisplayCategory = RecipeResource,
+        ItemType = base:literature,
+        Weight = 0.3,
+        Icon = PS_HoloStorm,
+        LearnedRecipes = PS_Power_Storm,
+        BoredomChange = -10,
+    }
+
+    item HoloDrain
+    {
+        DisplayCategory = RecipeResource,
+        ItemType = base:literature,
+        Weight = 0.3,
+        Icon = PS_HoloDrain,
+        LearnedRecipes = PS_Power_Drain,
+        BoredomChange = -10,
+    }
+
+    item HoloFear
+    {
+        DisplayCategory = RecipeResource,
+        ItemType = base:literature,
+        Weight = 0.3,
+        Icon = PS_HoloFear,
+        LearnedRecipes = PS_Power_Fear,
+        BoredomChange = -10,
+    }
+}

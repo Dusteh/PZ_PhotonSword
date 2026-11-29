@@ -4,15 +4,16 @@
 Every node plays this mod's own clips (common/media/anims_X/PS, authored by tools/anim/make_*.py from
 vanilla's animations) and reads only this mod's animation variables (PSHolding, PSGuard, ...), which
 client/PhotonSword/PS_Stance.lua sets. They override vanilla's two-handed idle, aim, and walks while
-an ignited sword is held in both hands. Photon Sword Forms' attack and block nodes outrank them.
+an ignited sword is held in both hands.
 
-Usage: gen_animsets.py   (rewrites 42/media/AnimSets/player/*/PS_*.xml and zombie/*/PS_*.xml)
+Usage: gen_animsets.py   (rewrites 42/media/AnimSets/player/*/PS_*.xml, player/hitreaction's survivor parry
+                          included, and zombie/*/PS_*.xml)
 """
 
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "PhotonSword/Contents/mods/PhotonSword/42/media/AnimSets/player"
+OUT = ROOT / "PhotonSword/Contents/mods/PhotonSwordSF/42/media/AnimSets/player"
 ZOMBIE_OUT = OUT.parent / "zombie"
 
 # The NPC mods' characters are zombies wearing the player skeleton, playing their actions in the
@@ -20,6 +21,16 @@ ZOMBIE_OUT = OUT.parent / "zombie"
 # whose photon sword blocks a strike gets BumpType PSParry (PS.playNpcParry, PS_Deflect.lua), which
 # plays the ready stance's parry once and hands the NPC back to its mod.
 ZOMBIE_BUMPS = {"PS_parry": dict(bump="PSParry", clip="PS_Parry", blend="0.1", blend_out="0.25")}
+
+# NPCs on survivor bodies (Echoes of Humanity's) are on the player AnimSet. Their parry is a hit reaction: Style
+# Framework's NPC reactions (SF.playNpcReaction, PS.PARRY_REACTION) set hitreaction PSParry, which takes the NPC into
+# the game's hitreaction state from idle, movement, aim or strafe, and this node plays the parry there. Survivors get
+# no PlayerHitReactionState to clear the reaction afterwards, so the node clears it at the clip's end (SetVariable
+# hitreaction, to "", through the variable's own setter), and the state leaves on the game's ActiveAnimFinishing. (An emote, EoH's way
+# for gestures, was tried first: EoH clears emotes whenever its NPC moves, attacks or aims, so it never showed in a
+# fight.)
+SURVIVOR_OUT = OUT / "hitreaction"
+SURVIVOR_REACTIONS = {"PS_SurvivorParry": dict(reaction="PSParry", clip="PS_Parry", blend="0.08", blend_out="0.22")}
 
 # Looped stances while aiming: the ready stance (PSGuard), PS_Ready (tools/anim/make_ready.py: a
 # two-handed ready guard, the pommel by the sword hip and the blade pointing ahead toward the cursor),
@@ -180,6 +191,27 @@ def bump_node(name, data):
 """
 
 
+def reaction_node(name, data):
+    lines = [
+        '<?xml version="1.0" encoding="utf-8"?>',
+        "<animNode>",
+        f"  <m_Name>{name}</m_Name>",
+        f"  <m_AnimName>{data['clip']}</m_AnimName>",
+        "  <m_ConditionPriority>10</m_ConditionPriority>",
+        "  <m_Looped>false</m_Looped>",
+        "  <m_StopAnimOnExit>true</m_StopAnimOnExit>",
+        f"  <m_BlendTime>{data['blend']}</m_BlendTime>",
+        f"  <m_BlendOutTime>{data['blend_out']}</m_BlendOutTime>",
+        "  <m_SyncTrackingEnabled>false</m_SyncTrackingEnabled>",
+        condition("hitreaction", "STRING", data["reaction"]),
+        "  <m_Events><m_EventName>SetVariable</m_EventName><m_Time>End</m_Time>"
+        # A bare name sets the variable to "" (AnimEventSetVariable: "name=" would split into the name "name=").
+        "<m_ParameterValue>hitreaction</m_ParameterValue></m_Events>",
+        "</animNode>",
+    ]
+    return "\n".join(lines) + "\n"
+
+
 def main():
     for old in OUT.glob("*/PS_*.xml"):
         old.unlink()
@@ -212,6 +244,11 @@ def main():
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(bump_node(name, data))
     print(f"Wrote {len(ZOMBIE_BUMPS)} zombie AnimSets to {ZOMBIE_OUT}")
+
+    SURVIVOR_OUT.mkdir(parents=True, exist_ok=True)
+    for name, data in SURVIVOR_REACTIONS.items():
+        (SURVIVOR_OUT / f"{name}.xml").write_text(reaction_node(name, data))
+    print(f"Wrote {len(SURVIVOR_REACTIONS)} survivor hit reaction AnimSets to {SURVIVOR_OUT}")
 
 
 if __name__ == "__main__":

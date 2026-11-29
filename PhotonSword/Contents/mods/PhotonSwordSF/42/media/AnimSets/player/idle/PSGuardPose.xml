@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Photon Sword: the style's guard pose "photonsword.block" (standing), held while Style Framework's Guard key is down. Our own
+     node naming this mod's clip PSF_Block (tools/anim/make_block.py). Written by tools/gen_style_animsets.py. -->
+<animNode>
+	<m_Name>PSGuardPose</m_Name>
+	<m_AnimName>PSF_Block</m_AnimName>
+	<m_Priority>260</m_Priority>
+	<m_ConditionPriority>120</m_ConditionPriority>
+	<m_Looped>true</m_Looped>
+	<m_BlendTime>0.2</m_BlendTime>
+	<m_BlendOutTime>0.2</m_BlendOutTime>
+	<m_Conditions><m_Name>SFGuard</m_Name><m_Type>BOOL</m_Type><m_Value>true</m_Value></m_Conditions>
+	<m_Conditions><m_Name>SFGuardPose</m_Name><m_Type>STRING</m_Type><m_Value>photonsword.block</m_Value></m_Conditions>
+	<m_Conditions><m_Name>SFWalking</m_Name><m_Type>BOOL</m_Type><m_Value>false</m_Value></m_Conditions>
+	<m_Conditions><m_Name>SFDodging</m_Name><m_Type>BOOL</m_Type><m_Value>false</m_Value></m_Conditions>
+</animNode>
