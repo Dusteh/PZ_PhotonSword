@@ -9,10 +9,8 @@ require "PhotonSword/PS_PowersMore"
 local PS = PhotonSword
 
 local HILT_SPAWNS = {
-    -- container list name = weight
-    MedievalWeaponsJapan = 1.5,
-    MeleeWeapons_Late = 0.15,
-    CrateRandomJunk = 0.03,
+    -- Ultra-rare container find; primary paths are crafting a hilt or taking one from a survivor/NPC corpse.
+    MedievalWeaponsJapan = 0.05,
 }
 
 -- Weight for each crystal color; a container's roll picks a color evenly.

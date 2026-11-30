@@ -1234,6 +1234,16 @@ powerTest("Force-power animations and visual effects hooks are registered", func
     t.wait(250)
 end)
 
+powerTest("Monastic basements and loot distributions are registered", function(t)
+    t.ok(PS.BASEMENTS and PS.BASEMENTS.photonsword_monastic_n and PS.BASEMENTS.photonsword_monastic_w,
+        "PS.BASEMENTS N/W definitions missing")
+    t.ok(Basements and Basements.getAPIv1 and Basements.getAPIv1() ~= nil,
+        "Basements.getAPIv1() unavailable")
+    local dist = SuburbsDistributions and SuburbsDistributions[PS.BASEMENT_ROOM]
+    t.ok(dist ~= nil and dist.shelves ~= nil and dist.crate ~= nil,
+        "SuburbsDistributions.photonsword_monastic missing")
+end)
+
 -- Lets the lit/dark test report combat for its own zombie (a plain zombie: no NPC mod's signs apply).
 local npcInCombat = PS.npcInCombat
 function PS.npcInCombat(zombie)

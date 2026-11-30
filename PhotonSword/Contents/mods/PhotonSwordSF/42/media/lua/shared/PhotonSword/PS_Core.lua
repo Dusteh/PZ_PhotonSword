@@ -370,6 +370,9 @@ function PS.swap(character, item, ignite)
     end
     newItem:setCondition(item:getCondition())
     newItem:copyModData(item:getModData())
+    if item.getTooltip and newItem.setTooltip and item:getTooltip() then
+        newItem:setTooltip(item:getTooltip())
+    end
     local crystal = item:getWeaponPart(PS.CRYSTAL_PART)
     if crystal then
         item:detachWeaponPart(crystal)

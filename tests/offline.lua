@@ -698,6 +698,67 @@ do
         check(not ok2, "survivor zombie: never double-rolls the same zombie")
         PS.BLADE_COLORS, PS.crystalType = colorsWas, crystalFnWas
     end
+
+    -- Monastic Chamber Basements (PS_Basements.lua + PS_BasementDistributions.lua + .pzby files).
+    do
+        local regMap, regDefs
+        Basements = {
+            getAPIv1 = function()
+                return {
+                    addBasementDefinitions = function(_, mapName, defs)
+                        regMap, regDefs = mapName, defs
+                    end,
+                }
+            end,
+        }
+        SuburbsDistributions = SuburbsDistributions or {}
+        package.loaded["Items/SuburbsDistributions"] = SuburbsDistributions
+        require "PhotonSword/PS_Basements"
+        require "PhotonSword/PS_BasementDistributions"
+        check(PS.registerBasements() and regMap == "Muldraugh, KY"
+            and regDefs.photonsword_monastic_n ~= nil and regDefs.photonsword_monastic_w ~= nil,
+            "monastic basements: registers N and W variants via Basements.getAPIv1()")
+        local dist = SuburbsDistributions[PS.BASEMENT_ROOM]
+        check(dist ~= nil and dist.shelves ~= nil and dist.crate ~= nil and #dist.shelves.items > 10,
+            "monastic basements: registers SuburbsDistributions.photonsword_monastic with shelves and crates")
+        for _, name in ipairs({ "photonsword_monastic_n.pzby", "photonsword_monastic_w.pzby" }) do
+            local f = io.open(here .. "/PhotonSword/Contents/mods/PhotonSwordSF/42/media/binmap/" .. name, "rb")
+            local hdr = f and f:read(4) or nil
+            if f then f:close() end
+            check(hdr == "PZBY", "monastic basements: " .. name .. " exists with valid PZBY header")
+        end
+        Basements = nil
+    end
+
+    -- Monastic Shrine (PS_Shrine.lua): aura, resonance upgrade, recharge/overcharge, holo exchange, deep meditation.
+    do
+        local prevPath = package.path
+        package.path = here .. "/../style_framework/StyleFramework/Contents/mods/StyleFramework/42/media/lua/shared/?.lua;" .. package.path
+        local SF = require "StyleFramework/SF_Shrines"
+        require "PhotonSword/PS_Shrine"
+        package.path = prevPath
+        local def = SF.getShrine(PS.SHRINE_ID)
+        check(def ~= nil and #def.actions == 4 and def.aura ~= nil and def.aura.clearNonZombieInfection == true,
+            "monastic shrine: registered on SF_Shrines with 4 actions and sanctuary aura")
+        check(SF.getShrineForSprite("ps_shrine_01_4") == def, "monastic shrine: matches ps_shrine_01_* sprites")
+
+        local hiltType = PS.HILT_TYPE or "PhotonSword.PhotonSwordHilt"
+        PS.HILT_TYPE = hiltType
+        local hMd = {}
+        local mockHilt = {
+            getFullType = function() return hiltType end,
+            getModData = function() return hMd end,
+            setCurrentUsesFloat = function(_, v) hMd._uses = v end,
+            setTooltip = function() end,
+        }
+        local okA1 = PS.attuneMonasticResonance(nil, mockHilt)
+        local okA2 = PS.attuneMonasticResonance(nil, mockHilt)
+        check(okA1 and okA2 and PS.getResonanceTier(mockHilt) == 2,
+            "monastic shrine: attunes Monastic Resonance up through tiers")
+        local okR = PS.rechargePowerCell(nil, mockHilt)
+        check(okR and hMd._uses == 1.0 and hMd.PSBattery == 1.0,
+            "monastic shrine: recharges Photon Sword power cell to 100%")
+    end
 end
 
 print = realPrint

@@ -78,6 +78,21 @@ option PhotonSword.NpcSpawnChance
 option PhotonSword.NpcBladeColor
 {type = enum, numValues = 9, default = 1, page = PhotonSword, translation = PhotonSword_NpcBladeColor, valueTranslation = PhotonSword_NpcBladeColor_Values,}
 
+option PhotonSword.NpcPowerChance
+{type = integer, min = 0, max = 100, default = 50, page = PhotonSword, translation = PhotonSword_NpcPowerChance,}
+
+option PhotonSword.NpcApplyFactions
+{type = string, default = , page = PhotonSword, translation = PhotonSword_NpcApplyFactions,}
+
+option PhotonSword.ShrineRepelRadius
+{type = integer, min = 0, max = 30, default = 10, page = PhotonSword, translation = PhotonSword_ShrineRepelRadius,}
+
+option PhotonSword.ShrineMaxResonanceTier
+{type = integer, min = 1, max = 3, default = 3, page = PhotonSword, translation = PhotonSword_ShrineMaxResonanceTier,}
+
+option PhotonSword.ShrineOverchargeHours
+{type = integer, min = 0, max = 168, default = 24, page = PhotonSword, translation = PhotonSword_ShrineOverchargeHours,}
+
 option PhotonSword.PowersKnown
 {type = boolean, default = false, page = PhotonSword, translation = PhotonSword_PowersKnown,}
 

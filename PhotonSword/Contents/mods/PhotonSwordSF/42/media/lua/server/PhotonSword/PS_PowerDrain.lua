@@ -19,6 +19,21 @@ local function drainBlade(playerObj, blade, drain)
     if not PS.hasBattery(blade) then
         PS.setCharge(blade, ZombRandFloat(NPC_CHARGE_MIN, NPC_CHARGE_MAX))
     end
+    local md = blade:getModData()
+    -- Monastic Shrine Overcharge: zero battery drain until the overcharge window expires.
+    local ocUntil = tonumber(md.PSOverchargeUntilHour)
+    if ocUntil and getGameTime and getGameTime() then
+        if getGameTime():getWorldAgeHours() < ocUntil then
+            return
+        else
+            md.PSOverchargeUntilHour = nil
+        end
+    end
+    -- Monastic Resonance: -15% battery drain per tier (capped at 90% reduction).
+    local tier = tonumber(md.PSResonanceTier) or 0
+    if tier > 0 then
+        drain = drain * math.max(0.1, 1.0 - 0.15 * tier)
+    end
     local charge = PS.getCharge(blade) - drain
     PS.setCharge(blade, charge)
     if charge <= 0 then
