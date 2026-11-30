@@ -124,6 +124,19 @@ function PSDevKit.setup(player)
     print("[PSDevKit] ready: every power learned (slot them on the Abilities tab)")
 end
 
+function PSDevKit.spawnSurvivorZombie(dx, dy)
+    local p = getPlayer()
+    if not p then return nil end
+    local outfits = PhotonSword.SURVIVOR_OUTFITS or { "Survivalist" }
+    local outfit = outfits[ZombRand(#outfits) + 1]
+    local list = addZombiesInOutfit(math.floor(p:getX()) + (dx or 2), math.floor(p:getY()) + (dy or 0), math.floor(p:getZ()), 1, outfit, nil)
+    local z = list and list:size() > 0 and list:get(0) or nil
+    if not z then return nil end
+    PhotonSword.markSurvivorZombie(z)
+    print("[PSDevKit] spawned " .. outfit .. " zombie (kill it to loot vanilla gear + 1-3 holos & crafting parts)")
+    return z
+end
+
 -- testAll (Style Framework's dev kit) runs every PSTest suite, then this setup.
 SFDevRuns = SFDevRuns or {}
 SFDevRuns["Photon Sword"] = {

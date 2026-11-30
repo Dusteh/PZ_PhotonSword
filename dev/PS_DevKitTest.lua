@@ -1187,6 +1187,22 @@ powerTest("PSDevKit.holos gives a holo of each power", function(t)
     end
 end)
 
+powerTest("former survivor zombie spawns a pack with 1-3 holos and crafting parts", function(t)
+    local z = t.zombie(2, 0)
+    PS.markSurvivorZombie(z)
+    z:Kill(t.player)
+    t.ok(t.waitFor(function() return z:isDead() end, 1000), "test zombie did not die")
+    local inv = z:getInventory()
+    local foundHolo = false
+    for _, power in ipairs(PS.POWERS) do
+        if inv:getFirstTypeRecurse(power.holo) ~= nil then
+            foundHolo = true
+            break
+        end
+    end
+    t.ok(foundHolo, "no Photon Sword holo found in killed survivor zombie inventory")
+end)
+
 powerTest("PSDevKit.spawnNpc brings an NPC within 8 tiles", function(t)
     if SFDevKit.nearestNpc(t.player, 8) then t.skip("an NPC is already near") end
     local r, why = PSDevKit.spawnNpc()

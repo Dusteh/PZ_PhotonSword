@@ -643,6 +643,61 @@ do
         check(tf ~= nil, "power visuals: texture exists: " .. tex)
         if tf then tf:close() end
     end
+
+    -- Former Photon Sword Survivor zombie loot (PS_SurvivorZombie.lua)
+    do
+        package.path = root .. "42/media/lua/server/?.lua;" .. package.path
+        require "PhotonSword/PS_SurvivorZombie"
+        local colorsWas, crystalFnWas = PS.BLADE_COLORS, PS.crystalType
+        PS.BLADE_COLORS = PS.BLADE_COLORS or { "Blue", "Green", "Red" }
+        PS.crystalType = PS.crystalType or function(c) return "PhotonSword.Crystal" .. c end
+        local seq = 0
+        local function detInt(n) seq = seq + 1; return (seq - 1) % n end
+        local function detFloat() return 10 end -- below 35% crystal chance
+
+        local loot = PS.rollSurvivorLoot(detInt, detFloat)
+        check(#loot.holos >= 1 and #loot.holos <= 3, "survivor zombie: rolls 1-3 holos (" .. #loot.holos .. ")")
+        local seen = {}
+        local distinct = true
+        for _, h in ipairs(loot.holos) do
+            if seen[h] then distinct = false end
+            seen[h] = true
+        end
+        check(distinct, "survivor zombie: holos in pack are distinct")
+        check(#loot.parts >= PS.SURVIVOR_MIN_PARTS and #loot.parts <= PS.SURVIVOR_MAX_PARTS,
+            "survivor zombie: rolls 2-5 hilt crafting parts (" .. #loot.parts .. ")")
+        check(loot.crystal ~= nil, "survivor zombie: can include a loose crystal")
+
+        -- Populate mock zombie inventory with survivor bag and verify no double-roll.
+        local bagContents = {}
+        local zAdded = {}
+        local zModData = {}
+        local mockZombie = {
+            getModData = function() return zModData end,
+            getInventory = function()
+                return {
+                    AddItem = function(_, itemType)
+                        zAdded[#zAdded + 1] = itemType
+                        if itemType:find("^Base%.Bag_") then
+                            return {
+                                getInventory = function()
+                                    return {
+                                        AddItem = function(_, sub) bagContents[#bagContents + 1] = sub end,
+                                    }
+                                end,
+                            }
+                        end
+                    end,
+                }
+            end,
+        }
+        local ok1, l1 = PS.populateSurvivorZombie(mockZombie, true, detInt, detFloat)
+        check(ok1 and #zAdded == 1 and #bagContents == (#l1.holos + #l1.parts + (l1.crystal and 1 or 0)),
+            "survivor zombie: puts holos, parts and optional crystal inside a survivor pack")
+        local ok2 = PS.populateSurvivorZombie(mockZombie, false, detInt, detFloat)
+        check(not ok2, "survivor zombie: never double-rolls the same zombie")
+        PS.BLADE_COLORS, PS.crystalType = colorsWas, crystalFnWas
+    end
 end
 
 print = realPrint

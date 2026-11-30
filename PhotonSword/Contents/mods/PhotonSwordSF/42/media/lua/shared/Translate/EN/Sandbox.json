@@ -212,5 +212,11 @@
     "Sandbox_PhotonSword_FearEndurance": "Fear: Endurance Cost",
     "Sandbox_PhotonSword_FearEndurance_tooltip": "The share of full endurance Fear costs (0.15 is 15%%). Heavy costs half as much again.",
     "Sandbox_PhotonSword_FearCooldown": "Fear: Cooldown (seconds)",
-    "Sandbox_PhotonSword_FearCooldown_tooltip": "Seconds before Fear can be used again."
+    "Sandbox_PhotonSword_FearCooldown_tooltip": "Seconds before Fear can be used again.",
+    "Sandbox_PhotonSword_SurvivorZombieChance": "Former Survivor Zombie Chance (%%)",
+    "Sandbox_PhotonSword_SurvivorZombieChance_tooltip": "Percent chance a killed vanilla Survivalist zombie also carries Photon Sword holos and hilt crafting parts in its pack (0 disables).",
+    "Sandbox_PhotonSword_SurvivorZombieMinHolos": "Former Survivor: Min Holos",
+    "Sandbox_PhotonSword_SurvivorZombieMinHolos_tooltip": "Minimum number of distinct power holos in a former Photon Sword survivor's pack.",
+    "Sandbox_PhotonSword_SurvivorZombieMaxHolos": "Former Survivor: Max Holos",
+    "Sandbox_PhotonSword_SurvivorZombieMaxHolos_tooltip": "Maximum number of distinct power holos in a former Photon Sword survivor's pack."
 }

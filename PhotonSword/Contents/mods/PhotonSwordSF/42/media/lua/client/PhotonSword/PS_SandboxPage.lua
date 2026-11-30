@@ -6,7 +6,7 @@ local PS = PhotonSword
 
 PS.addSandboxSection(10, "PhotonSword_General",
     "^PhotonSword%.BatteryLifeHours$", "^PhotonSword%.DamageMultiplier$", "^PhotonSword%.ExtinguishWhileRunning$",
-    "^PhotonSword%.ExtinguishWhileSneaking$", "^PhotonSword%.CrystalSpawnChance$")
+    "^PhotonSword%.ExtinguishWhileSneaking$", "^PhotonSword%.CrystalSpawnChance$", "^PhotonSword%.SurvivorZombie")
 PS.addSandboxSection(20, "PhotonSword_Cutting", "^PhotonSword%.Cut")
 PS.addSandboxSection(30, "PhotonSword_Deflect", "^PhotonSword%.Deflect", "^PhotonSword%.Soak")
 PS.addSandboxSection(40, "PhotonSword_Block", "^PhotonSword%.Block", "^PhotonSword%.NpcBlockChance$",
