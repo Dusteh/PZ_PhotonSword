@@ -1,4 +1,5 @@
 version=1
+id=3848096150
 title=Photon Sword
 description=[h1]Photon Sword (v2.0.0)[/h1]
 description=[b]This replaces the original Photon Sword item (3839907069), which is no longer updated.[/b] Photon Sword v2.0.0 builds on [b]Style Framework[/b] (required), adds 12 custom-animated [b]Photon Powers[/b], integrates its aiming stance and attack chain into Style Framework, and supports NPCs from Echoes of Humanity, Project A-Life, and Bandits out of the box with no patch mods. Unsubscribe from the old Photon Sword, Photon Sword - Project A-Life, Photon Sword - Bandits, and Photon Sword Forms items before enabling.
