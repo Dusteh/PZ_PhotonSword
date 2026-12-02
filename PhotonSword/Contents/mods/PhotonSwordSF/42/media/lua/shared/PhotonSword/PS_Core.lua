@@ -287,9 +287,12 @@ end
 
 -- A one-shot sound at character.
 function PS.playSoundAt(character, sound)
-    local own = character:getEmitter()
-    if own and tostring(own):sub(1, 7) == "zombie." then return own:playSound(sound) end
-    local world = getWorld()
+    if not character then return nil end
+    local own = character.getEmitter and character:getEmitter()
+    if own and (type(own) == "table" or tostring(own):sub(1, 7) == "zombie.") then
+        return own:playSound(sound)
+    end
+    local world = getWorld and getWorld()
     local emitter = world and world:getFreeEmitter(character:getX(), character:getY(), character:getZ())
     return emitter and emitter:playSound(sound)
 end
@@ -404,6 +407,9 @@ function PS.swap(character, item, ignite)
             character:setSecondaryHandItem(newItem)
         end
         sendEquip(character)
+    end
+    if ignite and PS.onFirstIgnite then
+        PS.onFirstIgnite(character)
     end
     return newItem
 end

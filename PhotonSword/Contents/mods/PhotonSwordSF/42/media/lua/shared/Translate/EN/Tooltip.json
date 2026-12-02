@@ -1,6 +1,6 @@
 {
     "Tooltip_PS_Crystal": "Photon sword part. Fit it into an unlit hilt (Add Weapon Upgrade) and the blade ignites in its color.",
-    "Tooltip_PS_HoloPush": "Teaches Push: a wave of force throws zombies and NPCs in front of you back and staggers them. Heavy: farther, wider, knocks everyone down, and batters closed doors and windows.",
+    "Tooltip_PS_HoloPush": "Teaches Push: a kinetic wave throws zombies and NPCs in front of you back and staggers them. Heavy: farther, wider, knocks everyone down, and batters closed doors and windows.",
     "Tooltip_PS_HoloPull": "Teaches Pull: pulls the item under the cursor into your hands, from the floor or from a zombie or NPC's grip (scaling with Nimble). Heavy: pulls harder.",
     "Tooltip_PS_HoloThrow": "Teaches Blade Throw: hurls your ignited photon sword at the cursor to strike the first target and return to your hand. Heavy: harder, piercing up to three targets.",
     "Tooltip_PS_HoloGrip": "Teaches Grip: lifts and chokes the target under the cursor while channeled, costing endurance per second. Heavy: chokes harder and throws them down on release.",

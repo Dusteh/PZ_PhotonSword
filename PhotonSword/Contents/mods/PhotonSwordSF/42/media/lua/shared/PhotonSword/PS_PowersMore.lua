@@ -173,7 +173,7 @@ PS.registerPower{
             PS.leapGlide(caster, tx, ty)
         end
         if caster and tx and PS.showLeap then PS.showLeap(caster, fx, fy, tx, ty, data.heavy == true) end
-        if caster then caster:getEmitter():playSound(PS.swingSound("Smooth", 110)) end
+        if caster then PS.playSoundAt(caster, PS.swingSound("Smooth", 110)) end
     end,
 }
 
@@ -391,7 +391,7 @@ PS.registerPower{
             if x and y then points[#points + 1] = { x, y } end
         end
         if PS.showStorm then PS.showStorm(points, caster:getZ()) end
-        caster:getEmitter():playSound(PS.hitSound("Gritty", 130))
+        PS.playSoundAt(caster, PS.hitSound("Gritty", 130))
     end,
 }
 
@@ -464,7 +464,7 @@ PS.registerPower{
             PS.showFear(caster, list, PS.power("FearSeconds") * 1000 * k, data.heavy == true)
         end
         halo(caster, "UI_PS_Power_Fear_Done", n > 0)
-        if caster then caster:getEmitter():playSound(PS.humSound("Gritty")) end
+        if caster then PS.playSoundAt(caster, PS.humSound("Gritty")) end
     end,
 }
 

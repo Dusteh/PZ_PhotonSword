@@ -211,11 +211,22 @@ local function report()
     local c = run.counts
     local summary = string.format("%d passed, %d failed, %d skipped", c.PASS, c.FAIL, c.SKIP)
     log("Done: " .. summary .. " (" .. math.floor((getTimestampMs() - run.started) / 100) / 10 .. " s)")
-    local ok, writer = pcall(getFileWriter, LOG_FILE, true, false)
-    if ok and writer then
+    local writer, logPath = nil, "Zomboid/Lua/" .. LOG_FILE
+    if getModStorage then
+        local okS, storage = pcall(getModStorage)
+        if okS and storage then
+            local okW, w = pcall(storage.writer, storage, LOG_FILE)
+            if okW and w then writer, logPath = w, "Zomboid/mod_storage/PhotonSwordSF/" .. LOG_FILE end
+        end
+    end
+    if not writer then
+        local ok, w = pcall(getFileWriter, LOG_FILE, true, false)
+        if ok then writer = w end
+    end
+    if writer then
         for _, line in ipairs(run.lines) do writer:write(line .. "\n") end
         writer:close()
-        print("[PSTest] Log: Zomboid/Lua/" .. LOG_FILE)
+        print("[PSTest] Log: " .. logPath)
     end
     local player = getPlayer()
     if player and HaloTextHelper then
@@ -1242,6 +1253,16 @@ powerTest("Monastic basements and loot distributions are registered", function(t
     local dist = SuburbsDistributions and SuburbsDistributions[PS.BASEMENT_ROOM]
     t.ok(dist ~= nil and dist.shelves ~= nil and dist.crate ~= nil,
         "SuburbsDistributions.photonsword_monastic missing")
+end)
+
+powerTest("Natural progression: ignition teaches Meditate and meditation unlocks starter powers", function(t)
+    t.ok(type(PS.onFirstIgnite) == "function" and type(PS.meditateProgressTick) == "function",
+        "natural progression hooks missing")
+    t.ok(type(PS.MEDITATE_PROGRESSION) == "table" and #PS.MEDITATE_PROGRESSION == 3,
+        "expected 3 starter powers in PS.MEDITATE_PROGRESSION")
+    local p = getSpecificPlayer(0)
+    PS.onFirstIgnite(p)
+    t.ok(p:isRecipeKnown(PS.MEDITATE_LEARN), "Meditate should be known after onFirstIgnite")
 end)
 
 -- Lets the lit/dark test report combat for its own zombie (a plain zombie: no NPC mod's signs apply).

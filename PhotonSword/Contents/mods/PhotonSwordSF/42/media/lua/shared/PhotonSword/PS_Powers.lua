@@ -259,8 +259,8 @@ registerPower{
             local ux, uy = facing(caster, data)
             PS.showPush(caster, ux, uy, PS.pushShape(data.heavy == true), data.heavy == true)
         end
-        if caster and caster.getEmitter then
-            caster:getEmitter():playSound(PS.swingSound(data.heavy and "Gritty" or "Smooth", 70))
+        if caster then
+            PS.playSoundAt(caster, PS.swingSound(data.heavy and "Gritty" or "Smooth", 70))
         end
     end,
 }
@@ -392,7 +392,7 @@ registerPower{
         if target and target ~= caster and data.fullType then
             SF.showDisarm(target, caster, data.fullType)
         end
-        caster:getEmitter():playSound(PS.swingSound("Smooth", 120))
+        PS.playSoundAt(caster, PS.swingSound("Smooth", 120))
         local id = tonumber(data.itemId)
         if id and caster:isLocalPlayer() then
             PS.equipPulled(caster, id, PS.PULL_FLIGHT_MS or 0)
@@ -477,7 +477,7 @@ registerPower{
     show = function(caster, target, point, data)
         if not caster then return end
         local weapon = caster:getPrimaryHandItem()
-        caster:getEmitter():playSound(PS.swingSound(data.heavy and "Gritty" or "Classic", 90))
+        PS.playSoundAt(caster, PS.swingSound(data.heavy and "Gritty" or "Classic", 90))
         if PS.showThrow and weapon then
             PS.showThrow(caster, weapon, tonumber(data.ex) or caster:getX(), tonumber(data.ey) or caster:getY())
         end
@@ -607,11 +607,71 @@ registerPower{
         if target and target.setVariable then target:setVariable("PSGripped", true) end
         if caster and caster:isLocalPlayer() then SF.followChannel(caster, PS.GRIP_ID, target, data) end
         if caster and target and PS.showGrip then PS.showGrip(caster, target, data.heavy == true) end
-        if caster then caster:getEmitter():playSound(PS.humSound("Gritty")) end
+        if caster then PS.playSoundAt(caster, PS.humSound("Gritty")) end
     end,
 }
 
 -- Meditate ----------------------------------------------------------------------------------------------------------
+
+PS.MEDITATE_LEARN = "PS_Power_Meditate"
+PS.MEDITATE_PROGRESSION = {
+    { learn = "PS_Power_Push",  nameKey = "UI_PS_Power_Push" },
+    { learn = "PS_Power_Pull",  nameKey = "UI_PS_Power_Pull" },
+    { learn = "PS_Power_Throw", nameKey = "UI_PS_Power_Throw" },
+}
+PS.MEDITATE_PROGRESS_SECONDS = 20 -- focused meditation seconds needed per starter power
+PS.MEDITATE_PROGRESS_HOURS = 24   -- minimum in-game hours (1 day) between natural unlocks
+
+-- First ignition of a photon sword auto-teaches Meditate so the player can unlock Push, Pull, and Blade Throw naturally.
+function PS.onFirstIgnite(character)
+    if not character or not character.learnRecipe then return false end
+    if SF.isNpc and SF.isNpc(character) then return false end
+    if character.isRecipeKnown and character:isRecipeKnown(PS.MEDITATE_LEARN) then return false end
+    character:learnRecipe(PS.MEDITATE_LEARN)
+    halo(character, "UI_PS_Progress_MeditateLearned", true)
+    log("progress_meditate_learned", {})
+    return true
+end
+
+function PS.nextMeditatePower(character)
+    if not character then return nil end
+    for _, entry in ipairs(PS.MEDITATE_PROGRESSION) do
+        if not (character.isRecipeKnown and character:isRecipeKnown(entry.learn)) then
+            return entry
+        end
+    end
+    return nil
+end
+
+function PS.meditateProgressTick(caster, seconds)
+    if not caster or not caster.learnRecipe or not caster.getModData then return nil end
+    if SF.isNpc and SF.isNpc(caster) then return nil end
+    local nextPower = PS.nextMeditatePower(caster)
+    if not nextPower then return nil end
+    local md = caster:getModData()
+    local prog = type(md.PS_MeditateProgress) == "table" and md.PS_MeditateProgress or nil
+    if not prog then
+        prog = { seconds = 0, lastUnlockHours = nil }
+        md.PS_MeditateProgress = prog
+    end
+    local gt = getGameTime and getGameTime() or nil
+    local nowHours = (gt and gt.getWorldAgeHours and tonumber(gt:getWorldAgeHours())) or 0
+    if prog.lastUnlockHours ~= nil and (nowHours - prog.lastUnlockHours) < PS.MEDITATE_PROGRESS_HOURS then
+        return nil
+    end
+    prog.seconds = (tonumber(prog.seconds) or 0) + (tonumber(seconds) or 0)
+    if prog.seconds >= PS.MEDITATE_PROGRESS_SECONDS then
+        prog.seconds = 0
+        prog.lastUnlockHours = nowHours
+        caster:learnRecipe(nextPower.learn)
+        if caster.isLocalPlayer and caster:isLocalPlayer() and HaloTextHelper and getText then
+            HaloTextHelper.addGoodText(caster, getText("UI_PS_Progress_PowerLearned", getText(nextPower.nameKey)))
+        end
+        log("progress_power_learned", { power = nextPower.learn, hours = string.format("%.1f", nowHours) })
+        return nextPower.learn
+    end
+    return nil
+end
 
 -- A zombie (or a fighting NPC) near enough and in sight to break a meditation.
 function PS.meditationDisturbed(caster)
@@ -621,7 +681,8 @@ function PS.meditationDisturbed(caster)
     return near[1] ~= nil
 end
 
--- Eases each stat by share of its whole range (MeditateCalmPerSecond percent a second).
+-- Eases each stat by share of its whole range (MeditateCalmPerSecond percent a second),
+-- and advances natural starter-power progression (Push -> Pull -> Blade Throw).
 function PS.meditateTick(caster, seconds)
     if PS.meditationDisturbed(caster) then
         halo(caster, "UI_PS_Power_Meditate_Disturbed", false)
@@ -633,6 +694,7 @@ function PS.meditateTick(caster, seconds)
         local span = stat.getMaximumValue and (stat:getMaximumValue() - stat:getMinimumValue()) or 100
         stats:remove(stat, span * share)
     end
+    PS.meditateProgressTick(caster, seconds)
 end
 
 SF.registerChannel(PS.MEDITATE_ID, {

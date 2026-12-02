@@ -24,8 +24,9 @@ end
 if SF.registerNpcApplyList then
     SF.registerNpcApplyList("photonsword", {
         name = "Photon Sword",
-        description = "Selected factions' NPCs always carry an ignited Photon Sword and know 1-2 Force Powers.",
+        description = "Selected factions' NPCs always carry an ignited Photon Sword and know 1-2 Photon Powers.",
         colour = { 0.4, 0.85, 1.0 },
+        sandboxOption = "PhotonSword.NpcApplyFactions",
         sandbox = function() return settings().NpcApplyFactions or "" end,
     })
 end

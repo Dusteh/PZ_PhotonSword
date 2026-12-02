@@ -221,7 +221,7 @@ do. Prepared for multiplayer but untested.
   body and the blade straight up, `tools/anim/make_block.py`; nodes
   `AnimSets/player/idle/PSGuardPose.xml` and `PSGuardPoseWalk.xml` in the walk-speed folders, the walk clip
   `PS_GuardWalk` by `tools/anim/make_guard_walk.py`); another pose can be picked for it on the Styles page.
-- **Ready stance**: aiming with the ignited sword (standing or strafing) plays `PS_Ready`, a relaxed two-handed ready guard after Obi-Wan Kenobi's: a wide
+- **Ready stance**: aiming with the ignited sword (standing or strafing) plays `PS_Ready`, a relaxed two-handed ready guard: a wide
   stance on bent knees, left foot forward, shoulders square; both fists on the hilt low, the pommel a few inches in front of the sword hip (the sword,
   back hand at the bottom toward the pommel, its elbow out to the side, the off, fore hand above it,
   its forearm across the stomach), the arms untwisted and clear of the body, and the blade pointing
@@ -246,7 +246,7 @@ do. Prepared for multiplayer but untested.
   Walking in it plays `PS_ReadyWalk`: vanilla's aiming walk tips the pelvis forward, which pitched
   the stance's upper body to about 20 degrees, so the walking copy leans it back by a quarter.
 - **High guard** (`PS_Guard`, not played or shipped; the aim stance before `PS_Ready`, kept in `tools/anim/make_guard.py` to switch back
-  to in `tools/gen_animsets.py`): a one-handed high guard after Obi-Wan Kenobi's: side-on, the off shoulder
+  to in `tools/gen_animsets.py`): a one-handed high guard: side-on, the off shoulder
   leading; the sword arm's upper arm level with the shoulders, reaching forward and out, the
   forearm carrying on forward and up from an elbow bent about 30 degrees to a fist at eye height
   ahead of the face, the palm turned out and down, and the blade held level above the shoulders,
@@ -400,6 +400,11 @@ do. Prepared for multiplayer but untested.
   player who equips an ignited blade showing another model gets its lit one back (`PS.catchUpHeldModel`,
   `shared/PhotonSword/PS_BladeModel.lua`, on `OnEquipPrimary`). `PS_PowerDrain.lua` fits a 20-60% battery to a
   batteryless blade a player picks up.
+- **NPC Faction Apply List** (`PhotonSword.NpcApplyFactions`): soft compatibility with loaded NPC mods (Echoes of
+  Humanity, Project A-Life, Bandits, Knoxbound) through Style Framework's Sandbox Settings faction picker. Pick any
+  discovered faction from the dropdown (or remove it from the selected list) so its members always carry an ignited
+  photon sword and know 1–2 Photon Powers. To add Echoes of Humanity's special Force factions via the `+` button, use
+  `echoes:jedi` (**The Jedi**) and `echoes:sith` (**The Sith**).
 - **Dev kit**: see [Development notes](#development-notes).
 - **Sounds**: equip and unequip intentionally use vanilla Katana sounds; blade ignite, hum, swing, hit, and deflect
   use Photon Sword's custom audio. Other constants live in `shared/PhotonSword/PS_Core.lua`.

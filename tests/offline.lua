@@ -758,6 +758,40 @@ do
         local okR = PS.rechargePowerCell(nil, mockHilt)
         check(okR and hMd._uses == 1.0 and hMd.PSBattery == 1.0,
             "monastic shrine: recharges Photon Sword power cell to 100%")
+
+        -- Natural progression: first ignition auto-learns Meditate, meditating teaches Push -> Pull -> Blade Throw (1/day).
+        local prevGT = rawget(_G, "getGameTime")
+        local worldHours = 10
+        getGameTime = function() return { getWorldAgeHours = function() return worldHours end } end
+        local known, pMd = {}, {}
+        local p = {
+            getModData = function() return pMd end,
+            isRecipeKnown = function(_, r) return known[r] == true end,
+            learnRecipe = function(_, r) known[r] = true end,
+            isLocalPlayer = function() return false end,
+        }
+        check(PS.onFirstIgnite(p) == true and known[PS.MEDITATE_LEARN] == true,
+            "natural progression: first ignition auto-teaches Meditate")
+        check(PS.onFirstIgnite(p) == false,
+            "natural progression: subsequent ignition does not re-trigger Meditate learn")
+
+        check(PS.meditateProgressTick(p, 10) == nil and not known["PS_Power_Push"],
+            "natural progression: partial meditation does not unlock yet")
+        check(PS.meditateProgressTick(p, 10) == "PS_Power_Push" and known["PS_Power_Push"],
+            "natural progression: full meditation session unlocks Push first")
+        check(PS.meditateProgressTick(p, 30) == nil and not known["PS_Power_Pull"],
+            "natural progression: 24h cooldown blocks second unlock on same day")
+
+        worldHours = worldHours + PS.MEDITATE_PROGRESS_HOURS
+        check(PS.meditateProgressTick(p, PS.MEDITATE_PROGRESS_SECONDS) == "PS_Power_Pull" and known["PS_Power_Pull"],
+            "natural progression: next day meditation unlocks Pull")
+        worldHours = worldHours + PS.MEDITATE_PROGRESS_HOURS
+        check(PS.meditateProgressTick(p, PS.MEDITATE_PROGRESS_SECONDS) == "PS_Power_Throw" and known["PS_Power_Throw"],
+            "natural progression: third day meditation unlocks Blade Throw")
+        worldHours = worldHours + PS.MEDITATE_PROGRESS_HOURS
+        check(PS.meditateProgressTick(p, PS.MEDITATE_PROGRESS_SECONDS) == nil,
+            "natural progression: stops once all 3 starter powers are learned")
+        getGameTime = prevGT
     end
 end
 
