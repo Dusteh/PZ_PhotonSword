@@ -1,12 +1,9 @@
 -- Development kit for testing the photon sword. Not part of the mod: deploy.sh copies it into the
 -- deployed copy (media/lua/server/PhotonSword/) unless run with --release, and the Workshop folder
 -- never contains it.
--- Each character gets the kit once, when it spawns: a charged, ignited photon sword in both hands,
--- spare batteries and crystals, and Long Blade at KIT.longBlade (the guard skill that deflects gunfire,
--- PS_Deflect.lua).
--- Bump KIT.version to hand it out again to existing characters, or run PSDevKit.give(getPlayer())
--- in the debug Lua console.
--- Single player (or the host's own player) only; a dedicated server doesn't get OnCreatePlayer.
+-- Manual-only: call PSDevKit.give(getPlayer()) from the debug Lua console to hand out the kit
+-- (a charged, ignited photon sword in both hands, spare batteries and crystals, and Long Blade at KIT.longBlade).
+-- Nothing is handed out automatically on spawn or game join.
 
 if isClient() then return end
 
@@ -41,9 +38,7 @@ function PSDevKit.give(player)
         .. KIT.longBlade .. "; aim to guard against gunfire")
 end
 
-Events.OnCreatePlayer.Add(function(_, player)
-    if player and player:getModData().PS_devKit ~= KIT.version then PSDevKit.give(player) end
-end)
+-- Auto-give on OnCreatePlayer intentionally disabled; call PSDevKit.give(getPlayer()) manually.
 
 -- Photon powers (PS_Powers.lua, PS_PowersMore.lua):
 --   PSDevKit.holos()              one holo of each power (read them to learn)
