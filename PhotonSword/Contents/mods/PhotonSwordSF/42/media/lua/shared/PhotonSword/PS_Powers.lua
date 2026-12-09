@@ -722,6 +722,12 @@ registerPower{
     end,
 }
 
+if SF.registerItemAbilitySlots and SF.ACTIVE_ABILITY_TARGET then
+    SF.registerItemAbilitySlots("ps_active_ability", function(item)
+        return item == SF.ACTIVE_ABILITY_TARGET and 1 or 0
+    end)
+end
+
 if Events and Events.OnTick then
     Events.OnTick.Add(function()
         if #equipping > 0 then PS.equipTick() end
