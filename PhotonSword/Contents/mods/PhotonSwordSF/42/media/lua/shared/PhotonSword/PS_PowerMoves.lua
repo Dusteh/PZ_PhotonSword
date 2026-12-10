@@ -53,7 +53,7 @@ end
 
 function PS.playPowerAnim(character, powerId, defaultMoves, channelId)
     if not character or not character.setVariable then return nil end
-    local moves = (SF.getTechniqueChain and SF.getTechniqueChain(character, powerId)) or defaultMoves
+    local moves = defaultMoves -- each power has its own gesture: the attack chain is for the sword's swings
     if type(moves) ~= "table" or #moves == 0 then return nil end
     local per = chainIndex[character]
     if not per then per = {} chainIndex[character] = per end

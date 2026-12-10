@@ -5,7 +5,7 @@
 	<m_Name>PSRestPose</m_Name>
 	<m_AnimName>PS_Rest</m_AnimName>
 	<m_Priority>260</m_Priority>
-	<m_ConditionPriority>100</m_ConditionPriority>
+	<m_ConditionPriority>105</m_ConditionPriority>
 	<m_Looped>true</m_Looped>
 	<m_BlendTime>0.22</m_BlendTime>
 	<m_BlendOutTime>0.22</m_BlendOutTime>

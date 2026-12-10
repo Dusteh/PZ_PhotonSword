@@ -520,6 +520,22 @@ do
     end
 end
 
+-- Crouched, the picked poses have a node for the ordinary crouch and one for the low one beside a wall or furniture.
+do
+    local root = here .. "/PhotonSword/Contents/mods/PhotonSwordSF/"
+    for _, node in ipairs({ { "idle/PSSneakPose", "PS_RestSneak", "false" }, { "idle/PSSneakPoseLow", "PS_RestSneakLow", "true" },
+            { "movement/PS_walkSneak", "PS_WalkSneak", "false" }, { "movement/PS_walkSneakLow", "PS_WalkSneakLow", "true" } }) do
+        local f = io.open(root .. "42/media/AnimSets/player/" .. node[1] .. ".xml")
+        local xml = f and f:read("*a") or ""
+        if f then f:close() end
+        local clip = io.open(root .. "common/media/anims_X/PS/" .. node[2] .. ".x")
+        if clip then clip:close() end
+        check(clip ~= nil and xml:find("<m_AnimName>" .. node[2] .. "<", 1, true) ~= nil
+            and xml:find("<m_Name>nearWallCrouching</m_Name><m_Type>BOOL</m_Type><m_Value>" .. node[3], 1, true) ~= nil,
+            "sneak poses: " .. node[1])
+    end
+end
+
 -- Force-power animations (PS_PowerMoves.lua) and visual effects (PS_PowerShow.lua).
 do
     local root = here .. "/PhotonSword/Contents/mods/PhotonSwordSF/"
@@ -793,6 +809,50 @@ do
             "natural progression: stops once all 3 starter powers are learned")
         getGameTime = prevGT
     end
+end
+
+-- The ready stance's parry and beckon (PS_Stance.lua) play only while it's the aim pose shown, local or relayed.
+do
+    local client = here .. "/PhotonSword/Contents/mods/PhotonSwordSF/42/media/lua/client/PhotonSword/PS_Stance.lua"
+    local was = { Events = Events, IsoPlayer = IsoPlayer, ZombRand = ZombRand, options = PhotonSwordOptions,
+        holds = PS.holdsIgnited, yields = PS.yieldsStance, ready = PS.readyStance, parrying = PS.parrying,
+        now = SF.now, aim = PS.AIM_POSE, require = require }
+    local onUpdate
+    Events = { OnPlayerUpdate = { Add = function(fn) onUpdate = fn end }, OnTick = { Add = function() end } }
+    IsoPlayer = { isLocalPlayer = function() return true end }
+    PhotonSwordOptions = { beckonChance = { getValue = function() return 100 end } }
+    PS.AIM_POSE = "photonsword.aim"
+    require = function(name)
+        if name == "PhotonSword/PS_Options" or name == "PhotonSword/PS_Style" then return true end
+        return was.require(name)
+    end
+    local yields, parrying = false, false
+    PS.holdsIgnited = function() return true end
+    PS.yieldsStance = function() return yields end
+    PS.readyStance = function() return true end
+    PS.parrying = function() return parrying end
+    local vars = {}
+    local p = { setVariable = function(_, n, v) vars[n] = v end, getVariableString = function(_, n) return vars[n] or "" end,
+        isPlayerMoving = function() return false end, getPrimaryHandItem = function() end,
+        getSecondaryHandItem = function() end }
+    SF.roll = 0
+    assert(loadfile(client))()
+    require = was.require
+    local function at(ms) SF.now = ms onUpdate(p) end
+    parrying = true
+    at(0) at(3000)
+    check(vars.PSParry == false and vars.PSBeckon == false, "stance: with the game's aim, no parry or beckon")
+    vars.SFAimPose = "photonsword.aim"
+    at(3100)
+    check(vars.PSParry == true, "stance: in the picked ready stance, the parry shows")
+    at(6200)
+    check(vars.PSBeckon == true, "stance: and the beckon")
+    yields = true
+    at(6300)
+    check(vars.PSParry == false and vars.PSBeckon == false, "stance: out while another mod's animation has the sword")
+    Events, IsoPlayer, ZombRand, PhotonSwordOptions = was.Events, was.IsoPlayer, was.ZombRand, was.options
+    PS.holdsIgnited, PS.yieldsStance, PS.readyStance, PS.parrying = was.holds, was.yields, was.ready, was.parrying
+    SF.now, PS.AIM_POSE = was.now, was.aim
 end
 
 print = realPrint

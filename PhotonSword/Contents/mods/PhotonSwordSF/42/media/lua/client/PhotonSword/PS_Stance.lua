@@ -1,24 +1,20 @@
--- The stance: how a character holds an ignited photon sword. Sets the animation variables this
--- mod's AnimSets read (tools/gen_animsets.py), for local players every update and for remote
--- players every few ticks, since they get no OnPlayerUpdate on this client:
---   PSHolding    an ignited sword in hand: the rest, sneak rest, and walks (PS_Rest*, PS_Walk*)
---   PSGuard      holding it aimed: the ready stance (PS_Ready, PS_ReadyWalk while walking). With Style Framework's
---                Guard key held it's set too (the sword deflects), but the pose is the guard pose's (PSF_Block,
---                Style Framework's SFGuardPose), not this one
+-- What the photon sword's ready stance does besides standing: the parry and the beckon. How the sword is held is the
+-- player's pick in Style Framework's Styles tab (PS_Style.lua registers the poses); these play only while the ready
+-- stance (PS.AIM_POSE) is the aim pose shown. Sets the animation variables this mod's AnimSets read
+-- (tools/gen_animsets.py), for local players every update and for remote players every few ticks, since they get no
+-- OnPlayerUpdate on this client:
 --   PSBeckon     now and then in the ready stance, standing: the off hand beckons (PS_ReadyBeckon)
 --   PSHiltBeckon the same beckon aiming an extinguished hilt, the off hand free (PS_AimBeckon)
 --   PSParry      in the ready stance just after its guard blocked a photon sword (PS_Parry)
---   PSFemale, PSWalking
--- Another mod's yield (PS.addStanceYield) keeps the stance out while its own animation plays, and
--- the Default Two-Handed Animations option (PS_Options.lua) keeps it out on this client altogether,
--- leaving the game's two-handed animations.
+--   PSWalking
+-- Another mod's yield (PS.addStanceYield) keeps them out while its own animation plays.
 -- A beckon is a Beckon Chance percent roll (PS_Options.lua) every BECKON_ROLL_MS spent standing in
 -- the stance; on a hit it plays for BECKON_MS (the clip, less its blend back). Each client rolls for
 -- every player it animates, so other players may see a beckon at a different moment.
 
 require "PhotonSword/PS_Core"
 require "PhotonSword/PS_Options"
-local SF = require "StyleFramework/SF_Moves"
+require "PhotonSword/PS_Style"
 
 local PS = PhotonSword
 local PSO = PhotonSwordOptions
@@ -46,13 +42,7 @@ local function beckoning(states, playerObj, ready)
     return true
 end
 
--- Whether playerObj holds the sword in the stance: ignited in hand, no other mod's animation
--- taking it over, and the stance not turned off for the game's two-handed animations.
-function PS.holdsStance(playerObj)
-    return not PSO.vanillaStance:getValue() and PS.holdsIgnited(playerObj) and not PS.yieldsStance(playerObj)
-end
-
-local HOLD_VARIABLES = { "PSHolding", "PSGuard", "PSBeckon", "PSParry", "PSWalking", "PSFemale" }
+local HOLD_VARIABLES = { "PSBeckon", "PSParry", "PSWalking" }
 
 local function clear(playerObj)
     holding[playerObj] = nil
@@ -63,21 +53,17 @@ local function clear(playerObj)
 end
 
 local function updateHold(playerObj)
-    if not PS.holdsStance(playerObj) then
+    if not PS.holdsIgnited(playerObj) or PS.yieldsStance(playerObj) then
         if holding[playerObj] then clear(playerObj) end
         return
     end
     holding[playerObj] = true
     local walking = playerObj:isPlayerMoving()
-    local aimPose = SF.getAimPose and SF.getAimPose(playerObj, playerObj:getPrimaryHandItem()) or nil
-    local usesPsAim = (aimPose == nil) or (aimPose.id == (PS.AIM_POSE or "photonsword.aim"))
-    local guard = PS.readyStance(playerObj) and usesPsAim
-    playerObj:setVariable("PSHolding", true)
-    playerObj:setVariable("PSFemale", playerObj:isFemale())
+    -- The pose shown, which Style Framework relays for other players.
+    local ready = PS.readyStance(playerObj) and playerObj:getVariableString("SFAimPose") == PS.AIM_POSE
     playerObj:setVariable("PSWalking", walking)
-    playerObj:setVariable("PSGuard", guard)
-    playerObj:setVariable("PSParry", guard and PS.parrying(playerObj, PARRY_MS))
-    playerObj:setVariable("PSBeckon", beckoning(beckons, playerObj, guard and not walking))
+    playerObj:setVariable("PSParry", ready and PS.parrying(playerObj, PARRY_MS))
+    playerObj:setVariable("PSBeckon", beckoning(beckons, playerObj, ready and not walking))
 end
 
 -- The beckon over vanilla's one-handed aim, standing with an extinguished hilt and the off hand free.

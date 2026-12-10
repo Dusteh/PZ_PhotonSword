@@ -559,6 +559,43 @@ test("a sword block plays the parry", function(t)
     t.ok(not PS.parrying(t.player, 850), "the parry didn't end")
 end)
 
+-- Walk a few steps when it says so: the sword's poses are the game's own until picked, then they show.
+test("the sword's poses are picks", function(t)
+    require "StyleFramework/SF_Moves"
+    require "StyleFramework/SF_Grip"
+    local SF = StyleFramework
+    local p = t.player
+    local sword, handWas, offWas = t.item(PS.BLADE_TYPE), p:getPrimaryHandItem(), p:getSecondaryHandItem()
+    t.need(sword ~= nil, "no sword")
+    local hold = sword:getFullType()
+    local ids = { Guard = PS.GUARD_POSE, Rest = PS.REST_POSE, Sneak = PS.SNEAK_POSE, Walk = PS.WALK_POSE,
+        SneakWalk = PS.SNEAK_WALK_POSE, Aim = PS.AIM_POSE }
+    for name, id in pairs(ids) do
+        local set, pick = SF["set" .. name .. "Pose"], SF["get" .. name .. "Pick"](p, hold)
+        t.cleanup(function() set(p, hold, pick) end)
+        set(p, hold, nil)
+        t.ok(SF["get" .. name .. "Pose"](p, hold) == nil, name .. " isn't the game's own without a pick")
+        set(p, hold, id)
+        t.ok(SF["get" .. name .. "Pose"](p, hold).id == id, name .. " can't be picked")
+    end
+    t.cleanup(function()
+        p:setPrimaryHandItem(handWas)
+        p:setSecondaryHandItem(offWas)
+    end)
+    p:setPrimaryHandItem(sword)
+    p:setSecondaryHandItem(sword)
+    t.ok(t.waitFor(function() return p:getVariableString("SFRestPose") == PS.REST_POSE end, 5000),
+        "the picked rest doesn't show (stand still, not aiming)")
+    log("the sword's poses: walk a few steps now")
+    t.ok(t.waitFor(function() return p:getVariableString("SFWalkPose") == PS.WALK_POSE end, 15000),
+        "the picked walk doesn't show (walk, not running, sneaking or aiming)")
+    log("the sword's poses: crouch right beside a wall or low furniture now, and look: the sword must stay low")
+    t.ok(t.waitFor(function()
+        return p:getVariableBoolean("nearWallCrouching") and p:getVariableString("SFSneakPose") == PS.SNEAK_POSE
+    end, 15000), "the low crouch with the picked sneak didn't come (crouch beside a wall, standing still)")
+    t.wait(2000)
+end)
+
 -- Where the running Lua was called from: "file:line" for up to four frames, outermost last. Uses the call-stack
 -- functions the game's own Lua debugger uses (LuaThreadWindow.lua), each checked first.
 local function callerOf()

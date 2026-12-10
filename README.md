@@ -126,9 +126,7 @@ do. Prepared for multiplayer but untested.
     Style Framework's dodge takes Z, since 2026-11-27), Swap
     Battery (default `R`, ignored while R would reload, sharpen, or rotate a placement), Toggle
     Cutting (default `X`), and Extinguish When Holstered.
-  - Visuals: blade light on/off and radius, Default Two-Handed Animations (off; the
-    game's two-handed animations in place of the stance, for every player this client sees), and
-    the ready stance's Beckon Chance (10%).
+  - Visuals: blade light on/off and radius, and the ready stance's Beckon Chance (10%).
   - Sound: hum volume, and tone and pitch for the hum, swing, and hit.
   - Deflect: Show Deflect Text and Deflect Spark Sound.
   - Notifications: the low-power warning threshold.
@@ -200,28 +198,30 @@ do. Prepared for multiplayer but untested.
   (`server/PhotonSword/PS_Migration.lua`), once per character. New characters are just marked.
   Adding a color means adding it to `PALETTE` in `gen_models.py`, `PS.BLADE_COLORS`/`PS.COLORS`
   in `PS_Core.lua`, and a `PhotonCrystal_<Color>` item (with its `ItemName` translation).
-- **Stance** (`client/PhotonSword/PS_Stance.lua`, `media/AnimSets/player/*/PS_*.xml`,
-  `common/media/anims_X/PS/`): an ignited sword in hand (it rests in the main hand, its rest pose `photonsword.rest` playing `PS_Rest`, and sneaking its sneak pose `photonsword.sneak` playing `PS_RestSneak`, through Style Framework, which moves it to both
-  hands to aim, swing two-handed or guard) gets the mod's own idle, walk,
-  and aim animations, over vanilla's two-handed ones. They read only the mod's variables
-  (`PSHolding`, `PSGuard`, `PSBeckon`, `PSParry`, `PSHiltBeckon`, `PSWalking`, `PSFemale`), set for local players
-  every update and for remote ones every few ticks. Another mod whose own animation takes the sword
-  over adds a yield (`PS.addStanceYield(fn)` in `PS_Core.lua`): while `fn(playerObj)` is true the
-  stance stays out, the ready stance doesn't guard against gunfire, and running doesn't put the
-  blade out.
+- **Stances** (`shared/PhotonSword/PS_Style.lua`, `media/AnimSets/player/*/PS*.xml`, `common/media/anims_X/PS/`): how
+  an ignited sword is held is the player's pick in Style Framework's Styles tab, per section: Resting
+  (`photonsword.rest`), Sneak (`photonsword.sneak`), Walking (`photonsword.walk`), Sneak walking
+  (`photonsword.sneakwalk`), Aiming (`photonsword.aim`) and Guard (`photonsword.block`). None is a default: until one
+  is picked, the game's own two-handed animations play (**Stock**). Deflecting and parrying don't depend on the pose.
+  `client/PhotonSword/PS_Stance.lua` adds the parry and the beckon to the ready stance while it's the aim pose shown
+  (`SFAimPose`, relayed), through the mod's variables (`PSBeckon`, `PSParry`, `PSHiltBeckon`, `PSWalking`), set for
+  local players every update and for remote ones every few ticks. Another mod whose own animation takes the sword
+  over adds a yield (`PS.addStanceYield(fn)` in `PS_Core.lua`): while `fn(playerObj)` is true every picked pose stays
+  out (`SF.addPoseBlocker`), the guard doesn't work against gunfire, and running doesn't put the blade out.
+  In game: `PSTest.run("poses")`.
 - **Guard** (Style Framework's Guard key, Tab by default, held): the guard is Photon Sword's block ability on Style
   Framework, **Photon Guard** (`photonsword_guard`, class `"block"`, `PS_Deflect.lua`): never in a slot or the
   Abilities lists, taken by the framework's guard for an ignited sword over its own block (`auto` 10) unless the
   player picked another block ability for the guard (Awakened's Ward, the framework's Block; `SFDevKit.guardAbility`
   for now, the Styles page next), in which case the sword neither deflects nor parries while that guard is up
   (`PS.guardPickedElse`). With Photon Guard the sword deflects as in the ready stance, and the
-  character holds Style Framework's guard pose for the sword standing or walking (the walk nodes play the block
+  character holds the guard pose picked for the sword standing or walking (the walk nodes play the block
   baked over the game's walk), without aiming. Photon Sword's
-  style gives the sword its center block (`photonsword.block`: `PSF_Block`, both hands on the hilt in front of the
+  style offers a center block (`photonsword.block`: `PSF_Block`, both hands on the hilt in front of the
   body and the blade straight up, `tools/anim/make_block.py`; nodes
   `AnimSets/player/idle/PSGuardPose.xml` and `PSGuardPoseWalk.xml` in the walk-speed folders, the walk clip
-  `PS_GuardWalk` by `tools/anim/make_guard_walk.py`); another pose can be picked for it on the Styles page.
-- **Ready stance**: aiming with the ignited sword (standing or strafing) plays `PS_Ready`, a relaxed two-handed ready guard: a wide
+  `PS_GuardWalk` by `tools/anim/make_guard_walk.py`).
+- **Ready stance** (`photonsword.aim`): aiming with it picked (standing or strafing) plays `PS_Ready`, a relaxed two-handed ready guard: a wide
   stance on bent knees, left foot forward, shoulders square; both fists on the hilt low, the pommel a few inches in front of the sword hip (the sword,
   back hand at the bottom toward the pommel, its elbow out to the side, the off, fore hand above it,
   its forearm across the stomach), the arms untwisted and clear of the body, and the blade pointing
@@ -254,18 +254,15 @@ do. Prepared for multiplayer but untested.
   off side. The off arm reaches ahead toward the target,
   elbow relaxed, palm up, beckoning (the fingers curl in twice, then rest open, over each
   2.6-second breath).
-- **Aiming stance**: registered with Style Framework as `photonsword.aim` (`PS_Ready` / `PS_ReadyWalk`, via
-  `PS_Style.lua` and `PS_Stance.lua`), so it appears in the Styles tab's **Aiming Stance** section and plays cleanly
-  through Style Framework (`SFAimPose`, priority 85 with `SFDodging = false` so standing Dodge is never blocked).
-- **Rest stance**: not aiming, with the ignited sword, the player holds it in the sword
+- **Rest stance**: not aiming, with these picked, the player holds the ignited sword in the sword
   hand only, the blade angled low (down, forward, and out from the leg) and the off hand free.
   Standing and sneaking idles (`PS_Rest`, `PS_RestSneak`) breathe like the guard, with the off
   hand relaxed at the side. Walking and sneak walking (`PS_Walk*`, `PS_WalkSneak*`) are vanilla's
-  one-handed walks, the off arm swinging, with the sword wrist holding the blade low. They're
-  `idle` and `movement` nodes on `PSHolding` that outrank vanilla's two-handed ones, and the walks
-  keep vanilla's speed and limp blending and footsteps. Turning in place plays vanilla's turn on
-  the legs under the rest. The low sneak against a wall and walking in trees keep vanilla's
-  two-handed animations.
+  one-handed walks, the off arm swinging, with the sword wrist holding the blade low
+  (`movement/PS_walk.xml`, `PS_walkSneak.xml`, `tools/gen_animsets.py`); they keep vanilla's speed
+  and limp blending and footsteps. Turning in place plays vanilla's turn on the legs under the
+  rest. The low crouch beside a wall or low furniture has its own clips (`PS_RestSneakLow`,
+  `PS_WalkSneakLow*`), so the pose stays as you move about a room. Walking in trees keeps vanilla's.
 - **Running and sprinting** (`client/PhotonSword/PS_RunExtinguish.lua`): starting to run or
   sprint with a lit photon sword extinguishes it through the toggle action, so the run plays
   vanilla's one-handed run with the hilt; when the run ends the blade relights in its color. A
@@ -523,7 +520,7 @@ block parry, kept for a guard parry of our own).
 Known gaps:
 
 - The stances haven't been seen in-game yet. Tune the rests and walks in `tools/anim/make_rest.py`.
-- The low sneak and walking in trees still use vanilla's two-handed carry. (Running and sprinting
+- Walking in trees still uses vanilla's two-handed carry. (Running and sprinting
   put the blade out, so they play vanilla's one-handed run with the hilt.)
 - While turning in place the hilt drifts up to about 5 cm from the hand (the weapon bone hangs
   off the root, not the hand, and the turn moves the spine under the arm), as vanilla's bat does.

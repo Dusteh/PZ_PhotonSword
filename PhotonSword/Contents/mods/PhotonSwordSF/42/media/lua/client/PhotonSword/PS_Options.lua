@@ -23,8 +23,6 @@ options:addTitle("UI_PS_Options_Visuals")
 -- Blade color isn't an option: it comes from the crystal in the hilt.
 PSO.bladeLight = options:addTickBox("bladeLight", "UI_PS_Options_BladeLight", true, "UI_PS_Options_BladeLight_tooltip")
 PSO.lightRadius = options:addSlider("lightRadius", "UI_PS_Options_LightRadius", 2, 8, 1, 4, "UI_PS_Options_LightRadius_tooltip")
--- This client animates every player with it, so it sets what this player sees (PS_Stance.lua).
-PSO.vanillaStance = options:addTickBox("vanillaStance", "UI_PS_Options_VanillaStance", false, "UI_PS_Options_VanillaStance_tooltip")
 -- Each client rolls the beckon for every player it animates (PS_Stance.lua), so this sets what this player sees.
 PSO.beckonChance = options:addSlider("beckonChance", "UI_PS_Options_BeckonChance", 0, 100, 5, 10, "UI_PS_Options_BeckonChance_tooltip")
 
