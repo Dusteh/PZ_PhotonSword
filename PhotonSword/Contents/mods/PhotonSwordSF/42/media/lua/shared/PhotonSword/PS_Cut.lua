@@ -13,6 +13,7 @@ local SF = require "StyleFramework/SF_Environment"
 require "StyleFramework/SF_Attacks"
 
 local PS = PhotonSword
+PS.trace = PS.trace or false -- prints each cut (see PS_Shrine.lua)
 
 PS.CUT_EFFECT = "ps:cut"
 
@@ -35,7 +36,7 @@ SF.registerEffect(PS.CUT_EFFECT, {
         end
         local struck = SF.strikeEnvironment(caster, square, tonumber(data.dx) or 0, tonumber(data.dy) or 0,
             rules(blade))
-        print("[PhotonSword] cut struck=" .. tostring(struck))
+        if PS.trace then print("[PhotonSword] cut struck=" .. tostring(struck)) end
         return struck > 0
     end,
     show = function() end,
