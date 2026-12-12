@@ -915,6 +915,9 @@ end
 -- The crystal migration's server half (tests/migration.lua).
 dofile(here .. "/tests/migration.lua")(check, here)
 
+-- The holster wraps on vanilla's timed actions (tests/holster.lua).
+dofile(here .. "/tests/holster.lua")(check, here)
+
 -- The powers' OnTick handler runs as the game runs it: without next() (gm-xdo.b.1).
 do
     local was, tick = Events, nil

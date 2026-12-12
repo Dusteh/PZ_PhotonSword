@@ -464,6 +464,15 @@ test("shrine tooltip is translated and shrine uses stay out of the console", fun
     t.ok(PS.trace == false, "PS.trace is on: every shrine use and cut prints (set PS.trace = false)")
 end)
 
+test("holster wraps are installed once", function(t)
+    t.need(PS.installHolsterHooks, "client/PhotonSword/PS_Holster.lua isn't loaded")
+    t.ok(ISUnequipAction._psHolsterHooked and ISAttachItemHotbar._psHolsterHooked, "not wrapped on OnGameStart")
+    local unequip, attach = ISUnequipAction.perform, ISAttachItemHotbar.perform
+    local u, a = PS.installHolsterHooks()
+    t.ok(u and a, "a target wasn't found (see console: hook_target_missing)")
+    t.ok(ISUnequipAction.perform == unequip and ISAttachItemHotbar.perform == attach, "a second install wrapped again")
+end)
+
 test("NPC blades are issued once", function(t)
     local item = t.item(PS.BLADE_TYPE)
     local base = item:getMaxDamage()
