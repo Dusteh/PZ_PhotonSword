@@ -438,10 +438,21 @@ test("old Blade Color pick becomes one crystal", function(t)
     t.cleanup(function()
         while inv:getCountTypeRecurse(fullType) > before do inv:RemoveOneOf(fullType) end
     end)
+    -- The server gives only to characters older than crystals: move the era so this one is, then isn't.
+    local era = ModData.getOrCreate("PhotonSword.CrystalEra")
+    local eraWas = era.PS_crystalEraHours
+    t.cleanup(function() era.PS_crystalEraHours = eraWas end)
+    local world, lived = getGameTime():getWorldAgeHours(), t.player:getHoursSurvived()
+    era.PS_crystalEraHours = world - lived + 1
     data.PS_crystalGiven = nil
     t.ok(PS.giveMigrationCrystal(t.player, "Orange"), "first call gave nothing")
     t.ok(not PS.giveMigrationCrystal(t.player, "Orange"), "second call gave another")
     t.eq(inv:getCountTypeRecurse(fullType) - before, 1, "crystals given")
+    era.PS_crystalEraHours = world - lived - 1
+    data.PS_crystalGiven = nil
+    t.ok(not PS.giveMigrationCrystal(t.player, "Orange"), "a character made after crystals got one")
+    t.ok(data.PS_crystalGiven == true, "the refused character isn't marked")
+    t.eq(inv:getCountTypeRecurse(fullType) - before, 1, "crystals after the refusal")
 end)
 
 test("NPC blades are issued once", function(t)
