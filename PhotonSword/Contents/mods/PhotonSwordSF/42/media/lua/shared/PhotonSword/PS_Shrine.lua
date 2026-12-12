@@ -54,12 +54,12 @@ end
 
 function PS.attuneMonasticResonance(player, item)
     if not isHiltOrBlade(item) then
-        return false, "Select a Photon Sword hilt or blade."
+        return false, getText("IGUI_PS_Shrine_SelectHilt")
     end
     local maxTier = tonumber(settings().ShrineMaxResonanceTier) or 3
     local cur = PS.getResonanceTier(item)
     if cur >= maxTier then
-        return false, "Already attuned to maximum Monastic Resonance (Tier " .. maxTier .. ")."
+        return false, getText("IGUI_PS_Shrine_MaxResonance", tostring(maxTier))
     end
     local nextTier = cur + 1
     item:getModData()[PS.RESONANCE_MODDATA] = nextTier
@@ -69,12 +69,12 @@ function PS.attuneMonasticResonance(player, item)
         item:setTooltip(getText("Tooltip_PS_ResonanceTier", tostring(nextTier), tostring(nextTier * 15)))
     end
     trace("[PhotonSword] shrine_attune_resonance item=" .. tostring(item:getFullType()) .. " tier=" .. nextTier)
-    return true, "Attuned to Monastic Resonance Tier " .. nextTier .. "!"
+    return true, getText("IGUI_PS_Shrine_Attuned", tostring(nextTier))
 end
 
 function PS.rechargePowerCell(player, item)
     if not (isHiltOrBlade(item) or isBattery(item)) then
-        return false, "Select a Photon Sword or Battery."
+        return false, getText("IGUI_PS_Shrine_SelectCell")
     end
     if item.setCurrentUsesFloat then
         item:setCurrentUsesFloat(1.0)
@@ -90,19 +90,19 @@ function PS.rechargePowerCell(player, item)
         end
         trace("[PhotonSword] shrine_overcharge item=" .. tostring(item:getFullType()) .. " hours=" .. hours)
         return true, hours > 0
-            and ("Recharged to 100% and Overcharged for " .. hours .. " in-game hours!")
-            or "Power cell recharged to 100%!"
+            and getText("IGUI_PS_Shrine_Overcharged", tostring(hours))
+            or getText("IGUI_PS_Shrine_CellRecharged")
     end
     trace("[PhotonSword] shrine_recharge_battery")
-    return true, "Battery recharged to 100%!"
+    return true, getText("IGUI_PS_Shrine_Recharged")
 end
 
 function PS.exchangeHolo(player, item)
     if not isHolo(item) then
-        return false, "Select a Photon Power Holo."
+        return false, getText("IGUI_PS_Shrine_SelectHolo")
     end
     local inv = player and player:getInventory()
-    if not inv then return false, "No inventory." end
+    if not inv then return false, getText("IGUI_PS_Shrine_NoInventory") end
     local curType = item:getFullType()
     local unlearned, others = {}, {}
     for _, power in ipairs(PS.POWERS or {}) do
@@ -114,17 +114,17 @@ function PS.exchangeHolo(player, item)
         end
     end
     local pool = #unlearned > 0 and unlearned or others
-    if #pool == 0 then return false, "No other holos available." end
+    if #pool == 0 then return false, getText("IGUI_PS_Shrine_NoHolos") end
     local pick = pool[(ZombRand and ZombRand(#pool) + 1) or math.random(1, #pool)]
     inv:Remove(item)
     local given = inv:AddItem(pick)
     local name = given and given.getDisplayName and given:getDisplayName() or pick
     trace("[PhotonSword] shrine_exchange_holo from=" .. curType .. " to=" .. pick)
-    return true, "Exchanged holo for: " .. name .. "."
+    return true, getText("IGUI_PS_Shrine_Exchanged", name)
 end
 
 function PS.deepMeditation(player)
-    if not player then return false, "No player." end
+    if not player then return false, getText("IGUI_PS_Shrine_NoPlayer") end
     local stats = player.getStats and player:getStats()
     if stats then
         if CharacterStat then
@@ -140,7 +140,7 @@ function PS.deepMeditation(player)
         end
     end
     trace("[PhotonSword] shrine_deep_meditation")
-    return true, "Your mind clears — fatigue, stress, and panic wash away."
+    return true, getText("IGUI_PS_Shrine_MindClears")
 end
 
 SF.registerShrine(PS.SHRINE_ID, {

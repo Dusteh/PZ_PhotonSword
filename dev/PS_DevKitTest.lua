@@ -473,6 +473,16 @@ test("holster wraps are installed once", function(t)
     t.ok(ISUnequipAction.perform == unequip and ISAttachItemHotbar.perform == attach, "a second install wrapped again")
 end)
 
+test("shrine messages are translated", function(t)
+    for _, key in ipairs({ "SelectHilt", "MaxResonance", "Attuned", "SelectCell", "Overcharged", "CellRecharged",
+        "Recharged", "SelectHolo", "NoInventory", "NoHolos", "Exchanged", "NoPlayer", "MindClears" }) do
+        local text = getText("IGUI_PS_Shrine_" .. key, "3")
+        t.ok(text ~= "IGUI_PS_Shrine_" .. key, "IGUI_PS_Shrine_" .. key .. " has no English text")
+    end
+    local full = getText("IGUI_PS_Shrine_Recharged")
+    t.ok(full:find("100%", 1, true) and not full:find("%%", 1, true), "the percent doesn't render as one %: " .. full)
+end)
+
 test("NPC blades are issued once", function(t)
     local item = t.item(PS.BLADE_TYPE)
     local base = item:getMaxDamage()

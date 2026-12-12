@@ -13,5 +13,18 @@
     "IGUI_PS_Color_Yellow": "Yellow",
     "IGUI_PS_Color_Orange": "Orange",
     "IGUI_PS_Color_Cyan": "Cyan",
-    "IGUI_PS_Color_White": "White"
+    "IGUI_PS_Color_White": "White",
+    "IGUI_PS_Shrine_SelectHilt": "Select a Photon Sword hilt or blade.",
+    "IGUI_PS_Shrine_MaxResonance": "Already attuned to maximum Monastic Resonance (Tier %1).",
+    "IGUI_PS_Shrine_Attuned": "Attuned to Monastic Resonance Tier %1!",
+    "IGUI_PS_Shrine_SelectCell": "Select a Photon Sword or Battery.",
+    "IGUI_PS_Shrine_Recharged": "Battery recharged to 100%%!",
+    "IGUI_PS_Shrine_SelectHolo": "Select a Photon Power Holo.",
+    "IGUI_PS_Shrine_NoInventory": "No inventory.",
+    "IGUI_PS_Shrine_NoHolos": "No other holos available.",
+    "IGUI_PS_Shrine_Exchanged": "Exchanged holo for: %1.",
+    "IGUI_PS_Shrine_NoPlayer": "No player.",
+    "IGUI_PS_Shrine_MindClears": "Your mind clears — fatigue, stress, and panic wash away.",
+    "IGUI_PS_Shrine_Overcharged": "Recharged to 100%% and Overcharged for %1 in-game hours!",
+    "IGUI_PS_Shrine_CellRecharged": "Power cell recharged to 100%%!"
 }

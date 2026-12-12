@@ -788,6 +788,9 @@ do
                 .. package.path
         local Shrines = require "StyleFramework/SF_Shrines"
         require "PhotonSword/PS_Shrine"
+        -- The shrine's player text is getText's: key and arguments, joined, so checks can read both.
+        local getTextWas = rawget(_G, "getText")
+        getText = function(key, ...) return table.concat({ key, ... }, "|") end
         package.path = prevPath
         local def = Shrines.getShrine(PS.SHRINE_ID)
         check(def ~= nil and #def.actions == 4 and def.aura ~= nil and def.aura.clearNonZombieInfection == true,
@@ -803,8 +806,6 @@ do
             setCurrentUsesFloat = function(_, v) hMd._uses = v end,
             setTooltip = function(_, text) tooltip = text end,
         }
-        local getTextWas = rawget(_G, "getText")
-        getText = function(key, ...) return table.concat({ key, ... }, "|") end
         local loggedBefore = #logged
         local okA1 = PS.attuneMonasticResonance(nil, mockHilt)
         local okA2 = PS.attuneMonasticResonance(nil, mockHilt)
@@ -818,7 +819,6 @@ do
         check(#logged > loggedBefore and tostring(logged[#logged]):find("^%[PhotonSword%] shrine_"),
             "monastic shrine: PS.trace prints the use")
         hMd[PS.RESONANCE_MODDATA] = 2
-        getText = getTextWas
         local tf = io.open(here .. "/PhotonSword/Contents/mods/PhotonSwordSF/42/media/lua/shared/Translate/EN/"
             .. "Tooltip.json")
         local tjson = tf and tf:read("*a") or ""
@@ -826,9 +826,27 @@ do
         local tierText = tjson:match('"Tooltip_PS_ResonanceTier": "([^"]*)"')
         check(tierText and tierText:find("%%1") and tierText:find("%%2") and not tierText:gsub("%%[12]", ""):find("%%"),
             "monastic shrine: tier tooltip in Tooltip.json, %1/%2 and no bare percent: " .. tostring(tierText))
-        local okR = PS.rechargePowerCell(nil, mockHilt)
+        local okR, msgR = PS.rechargePowerCell(nil, mockHilt)
         check(okR and hMd._uses == 1.0 and hMd.PSBattery == 1.0,
             "monastic shrine: recharges Photon Sword power cell to 100%")
+        check(msgR == "IGUI_PS_Shrine_Overcharged|24" or msgR == "IGUI_PS_Shrine_CellRecharged",
+            "monastic shrine: recharge message translated: " .. tostring(msgR))
+        local okBad, msgBad = PS.attuneMonasticResonance(nil, { getFullType = function() return "Base.Axe" end })
+        check(not okBad and msgBad == "IGUI_PS_Shrine_SelectHilt", "monastic shrine: refusal translated: "
+            .. tostring(msgBad))
+        -- Every key the shrine asks for is in IG_UI.json, and a literal percent there is %%.
+        local shrineSrc = io.open(here .. "/PhotonSword/Contents/mods/PhotonSwordSF/42/media/lua/shared/PhotonSword/"
+            .. "PS_Shrine.lua"):read("*a")
+        local igf = io.open(here .. "/PhotonSword/Contents/mods/PhotonSwordSF/42/media/lua/shared/Translate/EN/"
+            .. "IG_UI.json")
+        local ig = igf:read("*a")
+        igf:close()
+        local missing = {}
+        for key in shrineSrc:gmatch('getText%("(IGUI_PS_Shrine_[%w_]+)"') do
+            local text = ig:match('"' .. key .. '": "([^"]*)"')
+            if not text or text:gsub("%%%%", ""):gsub("%%%d", ""):find("%%") then missing[#missing + 1] = key end
+        end
+        check(#missing == 0, "monastic shrine: keys in IG_UI.json with %% for percent: " .. table.concat(missing, " "))
 
         -- Natural progression: first ignition auto-learns Meditate, meditating teaches Push -> Pull -> Blade Throw
         -- (1/day).
@@ -864,6 +882,7 @@ do
         check(PS.meditateProgressTick(p, PS.MEDITATE_PROGRESS_SECONDS) == nil,
             "natural progression: stops once all 3 starter powers are learned")
         getGameTime = prevGT
+        getText = getTextWas
     end
 end
 
