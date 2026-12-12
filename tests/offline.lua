@@ -796,17 +796,36 @@ do
 
         local hiltType = PS.HILT_TYPE or "PhotonSword.PhotonSwordHilt"
         PS.HILT_TYPE = hiltType
-        local hMd = {}
+        local hMd, tooltip = {}, nil
         local mockHilt = {
             getFullType = function() return hiltType end,
             getModData = function() return hMd end,
             setCurrentUsesFloat = function(_, v) hMd._uses = v end,
-            setTooltip = function() end,
+            setTooltip = function(_, text) tooltip = text end,
         }
+        local getTextWas = rawget(_G, "getText")
+        getText = function(key, ...) return table.concat({ key, ... }, "|") end
+        local loggedBefore = #logged
         local okA1 = PS.attuneMonasticResonance(nil, mockHilt)
         local okA2 = PS.attuneMonasticResonance(nil, mockHilt)
         check(okA1 and okA2 and PS.getResonanceTier(mockHilt) == 2,
             "monastic shrine: attunes Monastic Resonance up through tiers")
+        check(tooltip == "Tooltip_PS_ResonanceTier|2|30", "monastic shrine: tooltip translated: " .. tostring(tooltip))
+        check(#logged == loggedBefore, "monastic shrine: no console line per use with PS.trace off")
+        PS.trace = true
+        PS.attuneMonasticResonance(nil, mockHilt)
+        PS.trace = false
+        check(#logged > loggedBefore and tostring(logged[#logged]):find("^%[PhotonSword%] shrine_"),
+            "monastic shrine: PS.trace prints the use")
+        hMd[PS.RESONANCE_MODDATA] = 2
+        getText = getTextWas
+        local tf = io.open(here .. "/PhotonSword/Contents/mods/PhotonSwordSF/42/media/lua/shared/Translate/EN/"
+            .. "Tooltip.json")
+        local tjson = tf and tf:read("*a") or ""
+        if tf then tf:close() end
+        local tierText = tjson:match('"Tooltip_PS_ResonanceTier": "([^"]*)"')
+        check(tierText and tierText:find("%%1") and tierText:find("%%2") and not tierText:gsub("%%[12]", ""):find("%%"),
+            "monastic shrine: tier tooltip in Tooltip.json, %1/%2 and no bare percent: " .. tostring(tierText))
         local okR = PS.rechargePowerCell(nil, mockHilt)
         check(okR and hMd._uses == 1.0 and hMd.PSBattery == 1.0,
             "monastic shrine: recharges Photon Sword power cell to 100%")

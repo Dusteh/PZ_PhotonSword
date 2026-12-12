@@ -14,6 +14,11 @@ require "PhotonSword/PS_Powers"
 require "PhotonSword/PS_PowersMore"
 local SF = require "StyleFramework/SF_Shrines"
 local PS = PhotonSword
+-- PS.trace = true prints each shrine use and cut (PS_Cut.lua); off, normal play keeps them out of console.txt.
+PS.trace = PS.trace or false
+local function trace(line)
+    if PS.trace then print(line) end
+end
 
 PS.SHRINE_ID = "photonsword_shrine"
 PS.RESONANCE_MODDATA = "PSResonanceTier"
@@ -59,10 +64,11 @@ function PS.attuneMonasticResonance(player, item)
     local nextTier = cur + 1
     item:getModData()[PS.RESONANCE_MODDATA] = nextTier
     if item.setTooltip then
-        -- Never include raw '%' in setTooltip: PZ passes tooltips through Java String.format (Translator.getText).
-        item:setTooltip("Monastic Resonance Tier " .. nextTier .. " (-" .. (nextTier * 15) .. " pct battery drain)")
+        -- Never include raw '%' in setTooltip: PZ passes tooltips through Java String.format (Translator.getText),
+        -- so Tooltip_PS_ResonanceTier says "pct".
+        item:setTooltip(getText("Tooltip_PS_ResonanceTier", tostring(nextTier), tostring(nextTier * 15)))
     end
-    print("[PhotonSword] shrine_attune_resonance item=" .. tostring(item:getFullType()) .. " tier=" .. nextTier)
+    trace("[PhotonSword] shrine_attune_resonance item=" .. tostring(item:getFullType()) .. " tier=" .. nextTier)
     return true, "Attuned to Monastic Resonance Tier " .. nextTier .. "!"
 end
 
@@ -82,12 +88,12 @@ function PS.rechargePowerCell(player, item)
         if hours > 0 and getGameTime and getGameTime() then
             md[PS.OVERCHARGE_MODDATA] = getGameTime():getWorldAgeHours() + hours
         end
-        print("[PhotonSword] shrine_overcharge item=" .. tostring(item:getFullType()) .. " hours=" .. hours)
+        trace("[PhotonSword] shrine_overcharge item=" .. tostring(item:getFullType()) .. " hours=" .. hours)
         return true, hours > 0
             and ("Recharged to 100% and Overcharged for " .. hours .. " in-game hours!")
             or "Power cell recharged to 100%!"
     end
-    print("[PhotonSword] shrine_recharge_battery")
+    trace("[PhotonSword] shrine_recharge_battery")
     return true, "Battery recharged to 100%!"
 end
 
@@ -113,7 +119,7 @@ function PS.exchangeHolo(player, item)
     inv:Remove(item)
     local given = inv:AddItem(pick)
     local name = given and given.getDisplayName and given:getDisplayName() or pick
-    print("[PhotonSword] shrine_exchange_holo from=" .. curType .. " to=" .. pick)
+    trace("[PhotonSword] shrine_exchange_holo from=" .. curType .. " to=" .. pick)
     return true, "Exchanged holo for: " .. name .. "."
 end
 
@@ -133,7 +139,7 @@ function PS.deepMeditation(player)
             if stats.setPanic then stats:setPanic(0.0) end
         end
     end
-    print("[PhotonSword] shrine_deep_meditation")
+    trace("[PhotonSword] shrine_deep_meditation")
     return true, "Your mind clears — fatigue, stress, and panic wash away."
 end
 
