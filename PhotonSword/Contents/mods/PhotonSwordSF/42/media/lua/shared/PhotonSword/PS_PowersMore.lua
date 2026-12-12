@@ -25,7 +25,8 @@ local PS = require "PhotonSword/PS_Powers"
 local D = PS.POWER_DEFAULTS
 D.LeapRange, D.LeapEndurance, D.LeapCooldown = 5, 0.1, 4
 D.RushSeconds, D.RushSpeed, D.RushEndurance, D.RushEndurancePerSecond, D.RushCooldown = 8, 3, 0.03, 0, 0
-D.SuggestionSeconds, D.SuggestionRange, D.SuggestionRadius, D.SuggestionEndurance, D.SuggestionCooldown = 30, 8, 6, 0.1, 30
+D.SuggestionSeconds, D.SuggestionRange, D.SuggestionRadius, D.SuggestionEndurance, D.SuggestionCooldown = 30, 8, 6,
+    0.1, 30
 D.SenseRadius, D.SenseSeconds, D.SenseEndurance, D.SenseCooldown = 20, 300, 0.05, 20
 D.StormRange, D.StormArc, D.StormTargets, D.StormDamage, D.StormNpcDamage = 8, 3, 4, 0.5, 10
 D.StormEndurance, D.StormCooldown = 0.18, 15
@@ -138,7 +139,8 @@ function PS.glideTick(now)
 end
 
 PS.registerPower{
-    id = PS.LEAP_ID, name = "Leap", range = 10, projectile = true, endurance = "LeapEndurance", cooldown = "LeapCooldown",
+    id = PS.LEAP_ID, name = "Leap", range = 10, projectile = true, endurance = "LeapEndurance",
+        cooldown = "LeapCooldown",
     moves = { "ps.force_leap" },
     aim = function(character, heavy, point)
         if not point then return false, "UI_PS_Power_NoFacing" end
@@ -309,7 +311,8 @@ PS.registerPower{
             local list = {}
             if n > 0 then
                 if data.heavy then
-                    list = SF.charactersInArea(caster:getX(), caster:getY(), caster:getZ(), PS.power("SuggestionRadius") + 1,
+                    list = SF.charactersInArea(caster:getX(), caster:getY(), caster:getZ(),
+                        PS.power("SuggestionRadius") + 1,
                         { except = caster, players = false, mindful = true, wants = SF.isNpc })
                 elseif target then
                     list = { target }
@@ -460,7 +463,8 @@ PS.registerPower{
         if caster and PS.showFear then
             local k = data.heavy and 1.5 or 1
             local list = n > 0 and SF.charactersInArea(caster:getX(), caster:getY(), caster:getZ(),
-                PS.power("FearRadius") * k + 1, { except = caster, players = false, mindful = true, wants = SF.isNpc }) or {}
+                PS.power("FearRadius") * k + 1, { except = caster, players = false, mindful = true, wants = SF.isNpc })
+                    or {}
             PS.showFear(caster, list, PS.power("FearSeconds") * 1000 * k, data.heavy == true)
         end
         halo(caster, "UI_PS_Power_Fear_Done", n > 0)
@@ -471,9 +475,9 @@ PS.registerPower{
 if Events and Events.OnTick then
     Events.OnTick.Add(function()
         local now = getTimestampMs()
-        for _ in pairs(glides) do PS.glideTick(now) break end
-        for _ in pairs(rushCasts) do PS.rushTick(now) return end
-        for _ in pairs(rushBuffs) do PS.rushTick(now) break end
+        if next(glides) ~= nil then PS.glideTick(now) end
+        if next(rushCasts) ~= nil then PS.rushTick(now) return end
+        if next(rushBuffs) ~= nil then PS.rushTick(now) end
     end)
 end
 

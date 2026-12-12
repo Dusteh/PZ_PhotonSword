@@ -193,7 +193,9 @@ def holo_icon(color, sign):
     right = [top[2], top[1], (c + r * 0.87, c + r - h), (c, c + r)]
     img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    shade = lambda k, a: tuple(int(v * k) for v in color) + (a,)
+    def shade(k, a):
+        return tuple(int(v * k) for v in color) + (a,)
+
     d.polygon(left, fill=shade(0.45, 150))
     d.polygon(right, fill=shade(0.3, 150))
     d.polygon(top, fill=shade(0.7, 170))

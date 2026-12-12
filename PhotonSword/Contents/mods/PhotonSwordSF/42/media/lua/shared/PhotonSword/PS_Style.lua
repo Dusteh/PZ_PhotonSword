@@ -6,7 +6,8 @@
 -- stand-ins until the style has its own.
 --
 -- Its guard pose, held while Style Framework's Guard key is down: "photonsword.block", PSF_Block (the two-handed center
--- block, tools/anim/make_block.py). Its nodes are AnimSets/player/idle and movement/PSGuardPose.xml (tools/gen_style_animsets.py).
+-- block, tools/anim/make_block.py). Its nodes are AnimSets/player/idle and movement/PSGuardPose.xml
+-- (tools/gen_style_animsets.py).
 --
 -- This and the other poses below (rest, sneak, walk, sneak walk, aim) are the player's to pick in the Styles tab. The
 -- style names none as a default, so the game's own animations play until then. What the sword does in a guard or an

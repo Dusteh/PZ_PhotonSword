@@ -8,7 +8,8 @@ ISPhotonSwordToggle = ISBaseTimedAction:derive("ISPhotonSwordToggle")
 function ISPhotonSwordToggle:isValid()
     if not self.item or self.item:isBroken() then return false end
     if PhotonSword.isIgnited(self.item) == self.ignite then return false end
-    if self.ignite and (PhotonSword.getCharge(self.item) <= 0 or not PhotonSword.hasCrystal(self.item)) then return false end
+    if self.ignite and (PhotonSword.getCharge(self.item) <= 0
+        or not PhotonSword.hasCrystal(self.item)) then return false end
     return isClient() or self.character:getInventory():contains(self.item)
 end
 

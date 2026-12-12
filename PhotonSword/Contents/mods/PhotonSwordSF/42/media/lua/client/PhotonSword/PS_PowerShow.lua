@@ -311,7 +311,8 @@ local function drawWaves(now, sparkTex, glowTex, ringTex, lensTex)
                         local ang = baseAngle + f * halfRad
                         local ca, sa = math.cos(ang), math.sin(ang)
                         -- Dark water trough just behind the crest on the ground plane
-                        local tx, ty, zoom = toScreen(w.x + ca * math.max(0.1, dist - 0.16), w.y + sa * math.max(0.1, dist - 0.16), w.z + 0.015)
+                        local tx, ty, zoom = toScreen(w.x + ca * math.max(0.1, dist - 0.16), w.y + sa * math.max(0.1,
+                            dist - 0.16), w.z + 0.015)
                         local sz = (w.heavy and 26 or 20) / zoom
                         drawTex(crestTex, tx, ty, sz * 1.35, sz * 0.65, WAVE_TROUGH_COL, fade * edgeFade * 0.36)
                         -- Luminous water-ripple crest right on the ground plane (2:1 isometric squash)
@@ -349,7 +350,8 @@ local function drawTethers(now, sparkTex, glowTex)
                     local ease = t * t * (3 - 2 * t)
                     local px = fx + (cx - fx) * ease
                     local py = fy + (cy - fy) * ease
-                    local pz = z + (th.startLift or 0.08) + (CHEST - (th.startLift or 0.08)) * ease + math.sin(ease * math.pi) * 0.14
+                    local pz = z + (th.startLift or 0.08) + (CHEST - (th.startLift
+                        or 0.08)) * ease + math.sin(ease * math.pi) * 0.14
                     drew3d = render3D(th.item, px, py, pz, (t * 540) % 360, "pull", th)
                 end
                 if not drew3d then
@@ -359,7 +361,8 @@ local function drawTethers(now, sparkTex, glowTex)
                         if p >= 0 and p <= 1 then
                             local px = fx + (cx - fx) * p
                             local py = fy + (cy - fy) * p
-                            local lift = th.kind == "pull" and (0.15 + (CHEST - 0.15) * p) or (CHEST + math.sin(p * math.pi) * 0.12)
+                            local lift = th.kind == "pull" and (0.15 + (CHEST - 0.15) * p)
+                                or (CHEST + math.sin(p * math.pi) * 0.12)
                             local sx, sy, zoom = toScreen(px, py, z + lift)
                             local sz = (th.heavy and 20 or 15) / zoom
                             drawTex(glowTex or sparkTex, sx, sy, sz, sz, th.col, (1 - t * 0.6) * 0.85)
@@ -560,7 +563,8 @@ local function drawFlights(now, sparkTex)
             end
             if not drew3d and f.texture then
                 local w = size * math.abs(math.cos(t * math.pi * 6))
-                getRenderer():render(f.texture, sx - w / 2, sy - size / 2, math.max(w, size * 0.15), size, 1, 1, 1, 1, nil)
+                getRenderer():render(f.texture, sx - w / 2, sy - size / 2, math.max(w, size * 0.15), size, 1, 1, 1, 1,
+                    nil)
             end
         end
     end
@@ -581,7 +585,8 @@ if Events and Events.OnPreUIDraw then
         drawRushes(now, glowTex, sparkTex)
         drawStatusIndicators(now, ringTex, sparkTex)
         for i = #storms, 1, -1 do
-            if now - storms[i].fromMs >= PS.STORM_MS then table.remove(storms, i) else drawStorm(storms[i], now, sparkTex) end
+            if now - storms[i].fromMs >= PS.STORM_MS then table.remove(storms, i) else drawStorm(storms[i], now,
+                sparkTex) end
         end
         drawFlights(now, sparkTex)
     end)

@@ -2,7 +2,8 @@ require "PhotonSword/PS_Core"
 require "PhotonSword/PS_Options"
 
 -- Blade sounds driven by this client's mod options:
---  * A soft looping hum on every player and NPC (PS.forEachNpcWielder) holding an ignited blade, in the chosen tone and pitch.
+-- * A soft looping hum on every player and NPC (PS.forEachNpcWielder) holding an ignited blade, in the chosen tone and
+-- pitch.
 --    It fades out while the player is swinging (the swing sound takes over) and back in afterwards.
 --  * The swing and hit (spark) sounds of local players' blades, re-pointed to the chosen tone and
 --    pitch. The game plays these by name from the weapon, so they can't be re-pitched like the hum.

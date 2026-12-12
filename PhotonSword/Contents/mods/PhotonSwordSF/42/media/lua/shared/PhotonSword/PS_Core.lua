@@ -246,7 +246,8 @@ end
 -- Whether playerObj holds the ready stance: aiming, or holding Style Framework's Guard key (SF_Guard.lua), and not
 -- running, sneaking, shoving, aiming at the floor, or busy with an action.
 function PS.readyStance(playerObj)
-    return (playerObj:isAiming() or SF.isGuarding(playerObj)) and not playerObj:isRunning() and not playerObj:isSprinting()
+    return (playerObj:isAiming() or SF.isGuarding(playerObj)) and not playerObj:isRunning()
+        and not playerObj:isSprinting()
         and not playerObj:isSneaking() and not playerObj:isDoShove() and not playerObj:isAimAtFloor()
         and not playerObj:getVariableBoolean("PerformingAction")
 end
@@ -261,8 +262,8 @@ end
 -- from client Lua.
 function PS.addSandboxSection(order, title, ...)
     if isServer() then return false end
-    local SF = require "StyleFramework/SF_SandboxSections"
-    return SF.addSandboxSection(order, title, ...)
+    local Sections = require "StyleFramework/SF_SandboxSections"
+    return Sections.addSandboxSection(order, title, ...)
 end
 
 -- Sound at a character. The game's own emitter classes (zombie.*) are exposed to Lua, but an NPC mod may give its
@@ -432,7 +433,8 @@ function PS.npcBladeColor(key, choice)
 end
 
 -- Readies a fresh blade an NPC holds, swings, or drops, as igniting readies a player's: the
--- damage multiplier, and a crystal of its color, which stays in the hilt it leaves. No battery: one is fitted when a player picks it up
+-- damage multiplier, and a crystal of its color, which stays in the hilt it leaves. No battery: one is fitted when a
+-- player picks it up
 -- (PS_PowerDrain.lua). Calling it again on the same blade does nothing.
 function PS.issueNpcBlade(blade, color)
     if not PS.isIgnited(blade) then return blade end

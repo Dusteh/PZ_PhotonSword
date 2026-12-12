@@ -49,7 +49,8 @@ end)
 
 -- Bandits lands a melee hit on a player through a command (PlayerDamageModel.MeleeHit sends PlayerDamage), which
 -- the game runs on a later tick, with healthDrop = a roll between the weapon's min and max damage x 10: a full photon
--- sword's is over 100, which kills. The strike tests use a weakened sword (healthDrop 6, a scratch at most) and wait for the
+-- sword's is over 100, which kills. The strike tests use a weakened sword (healthDrop 6, a scratch at most) and wait
+-- for the
 -- command before checking, so nothing lands after the test has healed the player.
 local GENTLE_DAMAGE = 0.6
 local LAND_MS = 2000
