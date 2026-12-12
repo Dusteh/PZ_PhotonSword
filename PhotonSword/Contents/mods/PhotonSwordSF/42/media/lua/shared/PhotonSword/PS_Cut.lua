@@ -33,7 +33,8 @@ SF.registerEffect(PS.CUT_EFFECT, {
         if not square then
             return false
         end
-        local struck = SF.strikeEnvironment(caster, square, tonumber(data.dx) or 0, tonumber(data.dy) or 0, rules(blade))
+        local struck = SF.strikeEnvironment(caster, square, tonumber(data.dx) or 0, tonumber(data.dy) or 0,
+            rules(blade))
         print("[PhotonSword] cut struck=" .. tostring(struck))
         return struck > 0
     end,

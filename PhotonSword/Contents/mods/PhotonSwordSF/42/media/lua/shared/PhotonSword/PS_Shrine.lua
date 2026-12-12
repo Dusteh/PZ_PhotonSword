@@ -139,7 +139,7 @@ end
 
 SF.registerShrine(PS.SHRINE_ID, {
     name = "Monastic Shrine",
-    description = "A serene sanctuary emitting a soft hum that wards off zombies and mends wounds while resting nearby.",
+    description = "A serene sanctuary emitting a soft hum that wards off zombies and mends wounds while resting nearby.", -- luacheck: ignore 631
     colour = { 0.35, 0.85, 1.0 },
     spritePrefix = "ps_shrine_01_",
     aura = {
@@ -169,7 +169,7 @@ SF.registerShrine(PS.SHRINE_ID, {
         {
             id = "recharge_cell",
             name = "Recharge & Overcharge Cell",
-            description = "Drag and drop a Photon Sword or Battery to restore 100% charge and overcharge a sword (10s cast).",
+            description = "Drag and drop a Photon Sword or Battery to restore 100% charge and overcharge a sword (10s cast).", -- luacheck: ignore 631
             kind = "item",
             castSeconds = 10,
             buttonLabel = "Recharge (10s)",
@@ -189,7 +189,7 @@ SF.registerShrine(PS.SHRINE_ID, {
         {
             id = "deep_meditation",
             name = "Deep Meditation",
-            description = "Enter a 10-second meditative trance to restore endurance and clear fatigue, stress, and panic.",
+            description = "Enter a 10-second meditative trance to restore endurance and clear fatigue, stress, and panic.", -- luacheck: ignore 631
             kind = "instant",
             castSeconds = 10,
             buttonLabel = "Meditate (10s)",
@@ -199,7 +199,8 @@ SF.registerShrine(PS.SHRINE_ID, {
 })
 
 if SF.registerConsumeOnRead then
-    SF.registerConsumeOnRead("PhotonSword.Holo", "The holo flickers and burns out as its knowledge settles into your mind.")
+    SF.registerConsumeOnRead("PhotonSword.Holo",
+        "The holo flickers and burns out as its knowledge settles into your mind.")
 end
 
 return PS

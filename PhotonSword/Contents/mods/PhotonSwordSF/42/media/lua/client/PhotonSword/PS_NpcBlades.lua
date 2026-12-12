@@ -2,7 +2,8 @@ require "PhotonSword/PS_Core"
 
 -- NPCs (Echoes of Humanity, Project A-Life, Bandits) light their photon sword only for a fight.
 -- An NPC holding one carries it dark, showing the hilt's model; it ignites, with the ignite sound,
--- as soon as PS.npcInCombat (Style Framework's SF.npcInCombat) says the NPC is fighting or closing in, and goes out, with the
+-- as soon as PS.npcInCombat (Style Framework's SF.npcInCombat) says the NPC is fighting or closing in, and goes out,
+-- with the
 -- extinguish sound, once CALM_MS passes without a fight. Only the model changes: the item stays the
 -- blade, so the NPC mod's AI and damage are untouched. Each client runs this for the NPCs it draws,
 -- from what it sees; PS.npcLit then gates the light, hum, and no-blood code (PS.forEachNpcWielder).

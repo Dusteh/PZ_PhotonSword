@@ -1,0 +1,11 @@
+# Match the Lua side (.luacheckrc) and the other mod repos: 120 columns (for ruff format; E501 is not selected). The
+# rules are pinned to ruff's classic defaults because mise installs ruff "latest", whose default set grows.
+line-length = 120
+
+[lint]
+select = ["E4", "E7", "E9", "F"]
+
+[lint.per-file-ignores]
+# Packed-binary readers: each field's unpack and its offset bump stay on one line.
+"tools/make_shrine_pack.py" = ["E702"]
+"tools/make_basements.py" = ["E702"]
