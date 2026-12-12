@@ -475,9 +475,10 @@ PS.registerPower{
 if Events and Events.OnTick then
     Events.OnTick.Add(function()
         local now = getTimestampMs()
-        if next(glides) ~= nil then PS.glideTick(now) end
-        if next(rushCasts) ~= nil then PS.rushTick(now) return end
-        if next(rushBuffs) ~= nil then PS.rushTick(now) end
+        -- "Is the table non-empty?" without next(), which the game's Kahlua lacks (see tests/offline.lua).
+        for _ in pairs(glides) do PS.glideTick(now) break end -- luacheck: ignore 512
+        for _ in pairs(rushCasts) do PS.rushTick(now) return end -- luacheck: ignore 512
+        for _ in pairs(rushBuffs) do PS.rushTick(now) break end -- luacheck: ignore 512
     end)
 end
 

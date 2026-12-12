@@ -893,6 +893,17 @@ do
     SF.now, PS.AIM_POSE = was.now, was.aim
 end
 
+-- The powers' OnTick handler runs as the game runs it: without next() (gm-xdo.b.1).
+do
+    local was, tick = Events, nil
+    Events = { OnTick = { Add = function(fn) tick = fn end } }
+    dofile(shared .. "PhotonSword/PS_PowersMore.lua")
+    Events = was
+    check(tick ~= nil, "powers tick: PS_PowersMore registers an OnTick handler")
+    local ok, err = pcall(tick)
+    check(ok, "powers tick: runs without next(): " .. tostring(err))
+end
+
 print = realPrint
 print(string.format("%d checks, %d failed", checks, fails))
 os.exit(fails == 0 and 0 or 1)
