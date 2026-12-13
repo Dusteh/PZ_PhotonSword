@@ -122,4 +122,17 @@ if SF.registerPresetChain then
     })
 end
 
+pcall(require, "StyleFramework/SF_Bisection")
+if SF.registerBisection then
+    SF.registerBisection{
+        id = PS.STYLE_ID .. "_bisect",
+        items = { "PhotonSword.PhotonSword" },
+        chance = 0.35,
+        crawlChance = 0.65,
+        cauterize = true,
+        minDamage = 0.3,
+        glowColor = { 1.0, 0.48, 0.14 },
+    }
+end
+
 return PS
