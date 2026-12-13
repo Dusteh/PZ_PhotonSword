@@ -20,6 +20,8 @@ conventions in full; they match the shared file.
   default, `photonsword.block`, plays `PSF_Block`; guarding doesn't aim). Its fighting style is `PS_Style.lua` (stays out while Forms is loaded),
   its nodes written by `tools/gen_style_animsets.py`. Anything an NPC mod needs goes into Style Framework's
   adapter for it (`SF_Npc<Mod>.lua`), never a patch mod here; `docs/NPCS.md` lists what NPCs do and where.
+- It requires Artifact Parts too (`../artifact_parts`): the crystals' items are there, and `PS_Parts.lua` registers the
+  sword's models for the parts (`tools/gen_parts.py`). `PS.swap` carries what's fitted between hilt and blade.
 - The stance and guard clips are built by `tools/anim` (on `tools/common/pzanim`); regenerate and compare after
   changing a tool.
 - Vanilla's `item Katana` is the baseline for weapon stats.
@@ -27,7 +29,8 @@ conventions in full; they match the shared file.
 ## Commands
 
 - `./deploy.sh` installs the mod with the dev kits (`--release` without).
-- Offline: `lua5.1 tests/offline.lua` (the photon powers, Style Framework stubbed).
+- Offline: `lua5.1 tests/offline.lua` (the photon powers, Style Framework stubbed), `lua5.1 tests/test_parts.lua`
+  (the parts, with the real Artifact Parts) and `lua5.1 tests/test_shrine_show.lua` (the shrine in use).
 - In game: `PSTest.run()` (or `PSTest.run("powers")`, `PSTest.list()`), results in
   `~/Zomboid/Lua/PhotonSwordTests.log`; `PSDevKit.give(getPlayer())`, `PSDevKit.duel()` (A-Life), `PSEDevKit.spawn()`,
   `PSEDevKit.status()` and `PSEDevKit.parryDemo()` (EoH; its suite is `PSTest.run("echoes")`). The NPC mods' kits

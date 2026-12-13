@@ -87,6 +87,11 @@ local function registerPower(def)
         end
         if innerShow then innerShow(caster, target, point, data) end
     end
+    local server = function(caster, target, point, data)
+        -- What the power's own numbers are multiplied by, there and where it's shown (PS_Tracks.lua).
+        data.power = math.max(0, 1 + SF.getAbilityStat(caster, def.id, "power") / 100)
+        if def.server then return def.server(caster, target, point, data) end
+    end
     SF.registerAbility{
         id = def.id, group = PS.POWER_GROUP,
         name = "UI_PS_Power_" .. def.name, description = "UI_PS_Power_" .. def.name .. "_Desc",
@@ -98,11 +103,16 @@ local function registerPower(def)
         moves = moves,
         cost = function(_, heavy) return { endurance = PS.power(def.endurance) * (heavy and 1.5 or 1) } end,
         cooldown = function() return PS.power(def.cooldown) end,
-        aim = def.aim, server = def.server, show = show,
+        aim = def.aim, server = server, show = show,
     }
 end
 
 PS.registerPower = registerPower
+
+-- What a use's own numbers are multiplied by, from its data (in a power's server, show or channel).
+function PS.castPower(data)
+    return type(data) == "table" and tonumber(data.power) or 1
+end
 
 local function halo(character, key, good)
     if not (character and character.isLocalPlayer and character:isLocalPlayer() and HaloTextHelper) then return end
@@ -119,8 +129,8 @@ end
 
 -- Push --------------------------------------------------------------------------------------------------------------
 
-function PS.pushShape(heavy)
-    local k = heavy and 1.5 or 1
+function PS.pushShape(heavy, power)
+    local k = (heavy and 1.5 or 1) * (power or 1)
     return { range = PS.power("PushRange") * (heavy and 1.25 or 1),
         degrees = math.min(PS.power("PushAngle") * (heavy and 4 / 3 or 1), 180), tiles = PS.power("PushTiles") * k }
 end
@@ -173,7 +183,7 @@ function PS.pushServer(caster, data)
     local heavy = data.heavy == true
     local ux, uy = facing(caster, data)
     if not ux then return false end
-    local shape = PS.pushShape(heavy)
+    local shape = PS.pushShape(heavy, PS.castPower(data))
     local cx, cy, z = caster:getX(), caster:getY(), math.floor(caster:getZ())
     local battered = 0
     -- On heavy Push, break walls/obstacles FIRST according to the sandbox rules so pushed zombies fly through.
@@ -243,6 +253,7 @@ function PS.pushServer(caster, data)
     end
     data.count, data.battered = #list, battered
     log("power_push", { count = #list, heavy = heavy, battered = battered })
+    if #list + battered == 0 then return SF.NO_TARGET end
 end
 
 SF.registerAbilityGroup(PS.POWER_GROUP, {})
@@ -261,7 +272,7 @@ registerPower{
     show = function(caster, target, point, data)
         if caster and PS.showPush then
             local ux, uy = facing(caster, data)
-            PS.showPush(caster, ux, uy, PS.pushShape(data.heavy == true), data.heavy == true)
+            PS.showPush(caster, ux, uy, PS.pushShape(data.heavy == true, PS.castPower(data)), data.heavy == true)
         end
         if caster then
             PS.playSoundAt(caster, PS.swingSound(data.heavy and "Gritty" or "Smooth", 70))
@@ -307,12 +318,12 @@ function PS.pullServer(caster, target, data)
         if roll >= chance then
             data.failed = true
             log("power_pull", { from = SF.npcKind(target) or "zombie", chance = chance, roll = roll, ok = false })
-            return
+            return SF.NO_TARGET
         end
         local item = SF.disarm(target, caster)
         if not item then
             data.failed = true
-            return
+            return SF.NO_TARGET
         end
         give(caster, item)
         data.itemId, data.fullType = item:getID(), item:getFullType()
@@ -454,7 +465,8 @@ function PS.throwServer(caster, data)
     local tx, ty = tonumber(data.x), tonumber(data.y)
     if not (tx and ty) then return false end
     local heavy = data.heavy == true
-    local hits, ex, ey = PS.throwPath(caster, tx, ty, PS.power("ThrowRange"), heavy and PS.power("ThrowPierce") or 1)
+    local pierce = (heavy and PS.power("ThrowPierce") or 1) + SF.getAbilityStat(caster, PS.THROW_ID, "pierce")
+    local hits, ex, ey = PS.throwPath(caster, tx, ty, PS.power("ThrowRange"), pierce)
     local scale = PS.power("ThrowDamage") * (heavy and 1.5 or 1)
     for _, c in ipairs(hits) do
         local lo, hi = weapon:getMinDamage(), weapon:getMaxDamage()
@@ -463,6 +475,7 @@ function PS.throwServer(caster, data)
     end
     data.ex, data.ey, data.hits = ex, ey, #hits
     log("power_throw", { weapon = weapon:getFullType(), hits = #hits, heavy = heavy })
+    if #hits == 0 then return SF.NO_TARGET end
 end
 
 registerPower{
@@ -569,7 +582,7 @@ function PS.gripTick(caster, target, data, seconds)
         data.choke = (tonumber(data.choke) or 0) + seconds
         if data.choke >= 1 then
             data.choke = data.choke - 1
-            local share = PS.power("GripNpcDamage") / 100 * (data.heavy and 2 or 1)
+            local share = PS.power("GripNpcDamage") / 100 * (data.heavy and 2 or 1) * PS.castPower(data)
             SF.runEffect(caster, PS.CHOKE_EFFECT, target, { share = share })
         end
     end
@@ -580,7 +593,7 @@ function PS.gripStop(caster, target, data, why)
     if not target or target:isDead() then return end
     SF.clearStatus(target, "frozen")
     if data.heavy and caster and not caster:isDead() then
-        SF.pushDown(target, caster:getX(), caster:getY(), PS.power("GripThrowTiles"), caster)
+        SF.pushDown(target, caster:getX(), caster:getY(), PS.power("GripThrowTiles") * PS.castPower(data), caster)
         if PS.showGripRelease then PS.showGripRelease(target, true) end
     end
     log("power_grip_released", { why = why, heavy = data.heavy == true })
@@ -690,13 +703,13 @@ end
 
 -- Eases each stat by share of its whole range (MeditateCalmPerSecond percent a second),
 -- and advances natural starter-power progression (Push -> Pull -> Blade Throw).
-function PS.meditateTick(caster, seconds)
+function PS.meditateTick(caster, seconds, data)
     if PS.meditationDisturbed(caster) then
         halo(caster, "UI_PS_Power_Meditate_Disturbed", false)
         return false
     end
     local stats = caster:getStats()
-    local share = PS.power("MeditateCalmPerSecond") / 100 * seconds
+    local share = PS.power("MeditateCalmPerSecond") / 100 * seconds * PS.castPower(data)
     for _, stat in ipairs({ CharacterStat.STRESS, CharacterStat.PANIC, CharacterStat.UNHAPPINESS }) do
         local span = stat.getMaximumValue and (stat:getMaximumValue() - stat:getMinimumValue()) or 100
         stats:remove(stat, span * share)
@@ -704,10 +717,16 @@ function PS.meditateTick(caster, seconds)
     PS.meditateProgressTick(caster, seconds)
 end
 
+PS.MEDITATE_WORTH_SECONDS = 5 -- of meditating, before it gives its progression: not for sitting down and up again
+
 SF.registerChannel(PS.MEDITATE_ID, {
+    tick = function(caster, target, data, seconds)
+        data._sat = (data._sat or 0) + seconds
+        if data._sat >= PS.MEDITATE_WORTH_SECONDS and data._worked then data._worked() end
+    end,
     maxSeconds = function() return PS.power("MeditateSeconds") end,
     endurancePerSecond = function() return -PS.power("MeditateEndurancePerSecond") end,
-    clientTick = function(caster, target, data, seconds) return PS.meditateTick(caster, seconds) end,
+    clientTick = function(caster, target, data, seconds) return PS.meditateTick(caster, seconds, data) end,
 })
 
 registerPower{
@@ -718,7 +737,9 @@ registerPower{
         return character, {}
     end,
     server = function(caster, target, point, data)
-        SF.startChannel(caster, PS.MEDITATE_ID, nil, data)
+        SF.startChannel(caster, PS.MEDITATE_ID, nil, { heavy = data.heavy, power = data.power,
+            _worked = SF.awardOnce(caster, PS.MEDITATE_ID) })
+        return SF.NO_TARGET -- until it has gone on a while
     end,
     show = function(caster, target, point, data)
         if caster and caster:isLocalPlayer() then

@@ -17,7 +17,7 @@ shellcheck -e SC1091,SC2154 deploy.sh release.sh
 
 [tasks.test]
 description = "Run offline Lua 5.1 unit tests"
-run = "lua5.1 tests/offline.lua"
+run = ["lua5.1 tests/offline.lua", "lua5.1 tests/test_parts.lua", "lua5.1 tests/test_shrine_show.lua"]
 
 [tasks.verify]
 description = "Run full lint + test verification gate"

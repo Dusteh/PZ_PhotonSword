@@ -9,7 +9,6 @@ Writes (under the mod's 42/media):
   textures/weapons/PhotonSword_Hilt.png    hilt texture
   textures/weapons/PhotonSword_Blade_<Color>.png   one per palette color
   textures/Item_PhotonSwordHilt.png        32x32 icon, shared by the hilt and ignited blade
-  textures/Item_PhotonCrystal_<Color>.png  32x32 crystal icon, one per palette color
   scripts/models_photonsword.txt           model definitions (PhotonSword_Hilt, PhotonSword_Blade_<Color>)
 
 Meshes follow vanilla Katana.x: DirectX text format, blade along +Y, grip at the origin, and
@@ -25,10 +24,10 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 MEDIA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..",
-                     "PhotonSword", "Contents", "mods", "PhotonSword", "42", "media")
+                     "PhotonSword", "Contents", "mods", "PhotonSwordSF", "42", "media")
 
-# Must match PS.BLADE_COLORS / PS.COLORS in shared/PhotonSword/PS_Core.lua (same names, same
-# order; these are 0-255) and the PhotonCrystal_<Color> items in item_photonsword.txt. The first
+# Must match PS.BLADE_COLORS in shared/PhotonSword/PS_Core.lua (same names, same order) and Artifact
+# Parts' crystals (its tools/gen_items.py, whose PALETTE is this one). The first
 # is the default, which the blade item script points at.
 PALETTE = {
     "Blue": (64, 128, 255),
@@ -39,6 +38,17 @@ PALETTE = {
     "Orange": (255, 140, 38),
     "Cyan": (51, 242, 255),
     "White": (242, 242, 255),
+}
+
+# Artifact Parts' crystals with an effect (its tools/gen_items.py EFFECTS, the same names and colours).
+EFFECTS = {
+    "Ember": (255, 107, 26),
+    "Rime": (166, 224, 255),
+    "Force": (140, 77, 255),
+    "Storm": (255, 242, 140),
+    "Siphon": (178, 13, 46),
+    "Umbral": (89, 51, 153),
+    "Prism": (255, 153, 230),
 }
 
 SEGMENTS = 12
@@ -348,10 +358,37 @@ def paint_blade(img, color):
             px[x, row] = c + (255,)
 
 
-def make_texture(blade_color=None):
+def paint_umbral(img):
+    """Black at the core, with bright edges."""
+    px = img.load()
+    x0 = int(BLADE_U[0] * TEX)
+    for x in range(x0, TEX):
+        u = (x - x0) / (TEX - x0)
+        edge = (0.5 + 0.5 * math.cos(u * 2 * math.pi * 3)) ** 5
+        for row in range(TEX):
+            px[x, row] = mix((8, 5, 14), (196, 150, 255), edge) + (255,)
+
+
+def paint_prism(img):
+    """The spectrum along the blade, lifted toward white."""
+    px = img.load()
+    x0 = int(BLADE_U[0] * TEX)
+    for row in range(TEX):
+        turn = row / TEX * 2 * math.pi * 1.5
+        c = tuple(int(127.5 + 127.5 * math.cos(turn - k * 2 * math.pi / 3)) for k in range(3))
+        c = mix(c, (255, 255, 255), 0.3)
+        for x in range(x0, TEX):
+            px[x, row] = c + (255,)
+
+
+def make_texture(blade_color=None, look=None):
     img = Image.new("RGBA", (TEX, TEX), (0, 0, 0, 255))
     paint_hilt(img)
-    if blade_color:
+    if look == "Umbral":
+        paint_umbral(img)
+    elif look == "Prism":
+        paint_prism(img)
+    elif blade_color:
         paint_blade(img, blade_color)
     return img
 
@@ -389,25 +426,6 @@ def make_icon():
     return img.resize((32, 32), Image.LANCZOS)
 
 
-def make_crystal_icon(color):
-    """An upright hexagonal crystal: a lit left face, a darker right face, a pale tip, and a glint."""
-    img = Image.new("RGBA", (ICON_HI, ICON_HI), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(img)
-    cx, top, shoulder, waist, bottom, half = 128, 20, 70, 190, 236, 58
-    left = [(cx - half, shoulder), (cx, top), (cx, bottom), (cx - half, waist)]
-    right = [(cx, top), (cx + half, shoulder), (cx + half, waist), (cx, bottom)]
-    draw.polygon(left, fill=mix(color, (255, 255, 255), 0.35))
-    draw.polygon(right, fill=mix(color, (0, 0, 0), 0.35))
-    draw.polygon([(cx - half, shoulder), (cx, top), (cx + half, shoulder), (cx, shoulder + 22)],
-                 fill=mix(color, (255, 255, 255), 0.6))
-    draw.line([(cx, shoulder + 22), (cx, bottom)], fill=mix(color, (255, 255, 255), 0.15), width=4)
-    outline = [(cx - half, shoulder), (cx, top), (cx + half, shoulder), (cx + half, waist), (cx, bottom),
-               (cx - half, waist)]
-    draw.line(outline + [outline[0]], fill=mix(color, (0, 0, 0), 0.6), width=8, joint="curve")
-    draw.polygon([(cx - 34, 96), (cx - 22, 84), (cx - 22, 150), (cx - 34, 162)], fill=(255, 255, 255, 200))
-    return img.resize((32, 32), Image.LANCZOS)
-
-
 MODEL_ATTACHMENTS = """        attachment world
         {
             offset = 0.0155 0.2859 0.015,
@@ -417,6 +435,11 @@ MODEL_ATTACHMENTS = """        attachment world
         {
             offset = -0.013 0.0001 0.0025,
             rotate = -23.8537 -86.6222 -22.0887,
+        }
+        attachment artifact_parts
+        {
+            offset = 0.0 0.0 0.0,
+            rotate = 0.0 0.0 0.0,
         }"""
 
 
@@ -449,9 +472,8 @@ def main():
     make_texture().save(os.path.join(tex_dir, "PhotonSword_Hilt.png"))
     make_icon().save(os.path.join(icon_dir, "Item_PhotonSwordHilt.png"))
     blocks = [model_block("PhotonSword_Hilt", "weapons/PhotonSword_Hilt", "weapons/PhotonSword_Hilt")]
-    for name, color in PALETTE.items():
-        make_texture(color).save(os.path.join(tex_dir, f"PhotonSword_Blade_{name}.png"))
-        make_crystal_icon(color).save(os.path.join(icon_dir, f"Item_PhotonCrystal_{name}.png"))
+    for name, color in {**PALETTE, **EFFECTS}.items():
+        make_texture(color, name).save(os.path.join(tex_dir, f"PhotonSword_Blade_{name}.png"))
         blocks.append(model_block(f"PhotonSword_Blade_{name}", "weapons/PhotonSword_Blade",
                                   f"weapons/PhotonSword_Blade_{name}"))
 
@@ -462,7 +484,7 @@ def main():
         f.write("\n\n".join(blocks))
         f.write("\n}\n")
     print(f"hilt: {len(hilt.verts)} verts / {len(hilt.faces)} tris; blade: {len(blade.verts)} verts / "
-          f"{len(blade.faces)} tris; {len(PALETTE)} blade colors")
+          f"{len(blade.faces)} tris; {len(PALETTE) + len(EFFECTS)} blade colors")
 
 
 if __name__ == "__main__":

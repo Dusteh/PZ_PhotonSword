@@ -8,6 +8,7 @@ require "PhotonSword/PS_Core"
 require "PhotonSword/PS_Powers"
 require "PhotonSword/PS_PowersMore"
 require "PhotonSword/PS_Basements"
+local AP = require "ArtifactParts/AP_Distributions"
 
 local PS = PhotonSword
 
@@ -39,8 +40,15 @@ local function buildCrateItems()
         "Base.Candle", 10,
     }
     for _, color in ipairs(PS.BLADE_COLORS or {}) do
-        items[#items + 1] = PS.crystalType(color)
-        items[#items + 1] = 4
+        AP.placeLoot(items, PS.crystalType(color), 4)
+    end
+    for _, crystal in ipairs(AP.getCrystals()) do
+        if crystal.effect then
+            AP.placeLoot(items, crystal.fullType, 2)
+        end
+    end
+    for fullType in pairs(AP.PART_LOOT) do
+        AP.placeLoot(items, fullType, 2)
     end
     for _, power in ipairs(PS.POWERS or {}) do
         if power.holo then

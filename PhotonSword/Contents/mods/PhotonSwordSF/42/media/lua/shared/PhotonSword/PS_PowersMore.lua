@@ -233,7 +233,7 @@ function PS.rushTick(now)
             if SF.stopChannel then SF.stopChannel(caster, PS.RUSH_ID, "walked") end
         elseif now - c.fromMs >= c.ms then
             rushCasts[caster] = nil
-            local secs = PS.power("RushSeconds") * (c.heavy and 1.5 or 1)
+            local secs = PS.power("RushSeconds") * (c.heavy and 1.5 or 1) * (c.power or 1)
             PS.startRushBuff(caster, secs)
             halo(caster, "UI_PS_Power_Rush_Begin", true)
         end
@@ -255,6 +255,9 @@ SF.registerChannel(PS.RUSH_ID, {
     maxSeconds = function() return PS.RUSH_CAST_SECONDS end,
     endurancePerSecond = 0,
     still = true,
+    stop = function(_, _, data, why)
+        if why == "time" and data._worked then data._worked() end
+    end,
 })
 
 PS.registerPower{
@@ -262,7 +265,8 @@ PS.registerPower{
     moves = { "ps.force_surge" }, channelId = PS.RUSH_ID,
     aim = function(character) return character, {} end,
     server = function(caster, target, point, data)
-        SF.startChannel(caster, PS.RUSH_ID, nil, data)
+        SF.startChannel(caster, PS.RUSH_ID, nil, { heavy = data.heavy, _worked = SF.awardOnce(caster, PS.RUSH_ID) })
+        return SF.NO_TARGET -- until the casting is done: walking off breaks it
     end,
     show = function(caster, target, point, data)
         if not caster then return end
@@ -272,6 +276,7 @@ PS.registerPower{
                 fromMs = getTimestampMs(),
                 ms = PS.RUSH_CAST_SECONDS * 1000,
                 heavy = data.heavy == true,
+                power = PS.castPower(data),
             }
         end
     end,
@@ -300,10 +305,11 @@ PS.registerPower{
         end
         local n = 0
         for _, c in ipairs(list) do
-            if SF.applyStatus(c, "calm", PS.power("SuggestionSeconds") * 1000, caster) then n = n + 1 end
+            if SF.applyStatus(c, "calm", PS.power("SuggestionSeconds") * 1000 * PS.castPower(data), caster) then n = n + 1 end
         end
         data.count = n
         log("power_suggestion", { count = n, heavy = data.heavy == true })
+        if n == 0 then return SF.NO_TARGET end
     end,
     show = function(caster, target, point, data)
         local n = tonumber(data.count) or 0
@@ -318,7 +324,7 @@ PS.registerPower{
                     list = { target }
                 end
             end
-            PS.showSuggestion(caster, list, PS.power("SuggestionSeconds") * 1000, data.heavy == true)
+            PS.showSuggestion(caster, list, PS.power("SuggestionSeconds") * 1000 * PS.castPower(data), data.heavy == true)
         end
         halo(caster, n > 0 and "UI_PS_Power_Suggestion_Done" or "UI_PS_Power_Suggestion_Nothing", n > 0)
     end,
@@ -330,11 +336,16 @@ PS.registerPower{
     id = PS.SENSE_ID, name = "Sense", range = 1, endurance = "SenseEndurance", cooldown = "SenseCooldown",
     colour = PS.MIND_COLOUR, moves = { "ps.force_mind" },
     aim = function(character) return character, {} end,
+    server = function(caster)
+        local near = SF.charactersInArea(caster:getX(), caster:getY(), caster:getZ(), PS.power("SenseRadius"),
+            { except = caster, players = false, sight = false, max = 1 })
+        if #near == 0 then return SF.NO_TARGET end
+    end,
     show = function(caster, target, point, data)
         if caster and PS.showSense then PS.showSense(caster, data.heavy == true) end
         if caster and caster:isLocalPlayer() and SF.sense then
             local tracking = math.max(1, perkLevel(caster, Perks and Perks.Tracking))
-            local ms = PS.power("SenseSeconds") * 1000 * tracking * (data.heavy and 2 or 1)
+            local ms = PS.power("SenseSeconds") * 1000 * tracking * (data.heavy and 2 or 1) * PS.castPower(data)
             local n = SF.sense(caster, PS.power("SenseRadius"), ms, PS.MIND_COLOUR)
             log("power_sense", { count = n, tracking = tracking, ms = ms })
         end
@@ -343,7 +354,7 @@ PS.registerPower{
 
 -- Storm -------------------------------------------------------------------------------------------------------------
 
-PS.STORM_MAX = 6 -- the effect carries each link's point (two numbers each), within its 16 values
+PS.STORM_MAX = 8 -- the effect carries each link's point (two numbers each), within its 32 values
 
 -- The chain: the first zombie or NPC (never a player), then the nearest not yet struck within StormArc tiles of the
 -- last, in sight of it, until StormTargets.
@@ -373,9 +384,9 @@ PS.registerPower{
     end,
     server = function(caster, target, point, data)
         if not reachable(caster, target, PS.power("StormRange") + 1) then return false end
-        local count = PS.power("StormTargets") + (data.heavy and 2 or 0)
+        local count = PS.power("StormTargets") + (data.heavy and 2 or 0) + SF.getAbilityStat(caster, PS.STORM_ID, "chain")
         local chain = PS.stormChain(caster, target, count)
-        local scale = data.heavy and 1.5 or 1
+        local scale = (data.heavy and 1.5 or 1) * PS.castPower(data)
         for i, c in ipairs(chain) do
             data["c" .. i .. "x"], data["c" .. i .. "y"] = c:getX(), c:getY()
             SF.damageCharacter(caster, c, PS.power("StormDamage") * scale, PS.power("StormNpcDamage") / 100 * scale)
@@ -414,13 +425,13 @@ PS.registerPower{
                 and reachable(caster, target, PS.power("DrainRange") + 1)) then
             return false
         end
-        local share = PS.power("DrainShare") / 100 * (data.heavy and 5 / 3 or 1)
+        local share = PS.power("DrainShare") / 100 * (data.heavy and 5 / 3 or 1) * PS.castPower(data)
         local ok, result = SF.damageNpc(target, caster, share)
         if not ok then return false end
         for k, v in pairs(type(result) == "table" and result or {}) do
             if type(v) ~= "table" then data["d_" .. k] = v end
         end
-        data.heal = PS.power("DrainHeal") * (data.heavy and 5 / 3 or 1)
+        data.heal = PS.power("DrainHeal") * (data.heavy and 5 / 3 or 1) * PS.castPower(data)
         log("power_drain", { share = string.format("%.2f", share), npc = SF.npcKind(target) })
     end,
     show = function(caster, target, point, data)
@@ -453,10 +464,11 @@ PS.registerPower{
             { except = caster, players = false, mindful = true, wants = SF.isNpc })
         local n = 0
         for _, c in ipairs(list) do
-            if SF.applyStatus(c, "fleeing", PS.power("FearSeconds") * 1000 * k, caster) then n = n + 1 end
+            if SF.applyStatus(c, "fleeing", PS.power("FearSeconds") * 1000 * k * PS.castPower(data), caster) then n = n + 1 end
         end
         data.count = n
         log("power_fear", { count = n, heavy = data.heavy == true })
+        if n == 0 then return SF.NO_TARGET end
     end,
     show = function(caster, target, point, data)
         local n = tonumber(data.count) or 0
@@ -465,7 +477,7 @@ PS.registerPower{
             local list = n > 0 and SF.charactersInArea(caster:getX(), caster:getY(), caster:getZ(),
                 PS.power("FearRadius") * k + 1, { except = caster, players = false, mindful = true, wants = SF.isNpc })
                     or {}
-            PS.showFear(caster, list, PS.power("FearSeconds") * 1000 * k, data.heavy == true)
+            PS.showFear(caster, list, PS.power("FearSeconds") * 1000 * k * PS.castPower(data), data.heavy == true)
         end
         halo(caster, "UI_PS_Power_Fear_Done", n > 0)
         if caster then PS.playSoundAt(caster, PS.humSound("Gritty")) end

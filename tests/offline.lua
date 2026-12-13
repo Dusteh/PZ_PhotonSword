@@ -19,6 +19,8 @@ print = function(s) logged[#logged + 1] = s if tostring(s):find("^FAIL") then re
 -- Style Framework, as far as the powers use it.
 local SF = { abilities = {}, calls = {} }
 function SF.registerAbilityGroup() end
+SF.NO_TARGET = "no_target"
+function SF.awardOnce(_, id) return function() SF.awarded = id end end
 function SF.registerAbility(def) SF.abilities[def.id] = def end
 function SF.charactersInArea(x, y, z, r, opts) SF.calls.area = { x = x, y = y, r = r, opts = opts } return SF.found
     or {} end
@@ -40,10 +42,19 @@ Perks = { Nimble = "Nimble" }
 package.preload["StyleFramework/SF_Powers"] = function() return SF end
 package.preload["StyleFramework/SF_Abilities"] = function() return SF end
 package.preload["StyleFramework/SF_Channels"] = function() return SF end
+package.preload["StyleFramework/SF_API"] = function() return SF end
+package.preload["StyleFramework/SF_Flash"] = function() return dofile(here .. "/../style_framework/StyleFramework/Contents/mods/StyleFramework/42/media/lua/shared/StyleFramework/SF_Flash.lua") end
 package.preload["StyleFramework/SF_Npcs"] = function() return SF end
 package.preload["StyleFramework/SF_Combat"] = function() return SF end
 package.preload["StyleFramework/SF_Moves"] = function() return SF end
 package.preload["StyleFramework/SF_Techniques"] = function() return SF end
+package.preload["StyleFramework/SF_Progression"] = function() return SF end
+-- Progression: what's equipped is SF.stats ({ stat = value }, for every ability).
+SF.stats, SF.tracks, SF.enhancements = {}, {}, {}
+function SF.getAbilityStat(_, _, stat) return SF.stats[stat] or 0 end
+function SF.getTrackStat(_, _, stat) return SF.stats[stat] or 0 end
+function SF.registerProgressionTrack(def) SF.tracks[def.id] = def end
+function SF.registerEnhancement(def) SF.enhancements[def.id] = def end
 SF.moves = {}
 function SF.registerMove(def) SF.moves[def.id] = def end
 function SF.getMove(id) return SF.moves[id] end
@@ -57,7 +68,7 @@ function SF.reachPoint(x0, y0, x1, y1) if SF.wallAt then return SF.wallAt, y1 en
 getTimestampMs = function() return SF.now or 0 end
 SF.channels, SF.effects, SF.started, SF.sent = {}, {}, {}, {}
 function SF.registerChannel(id, def) SF.channels[id] = def end
-function SF.startChannel(c, id, target, data) SF.started[#SF.started + 1] = id return true end
+function SF.startChannel(c, id, target, data) SF.started[#SF.started + 1] = id SF.startedWith = data return true end
 function SF.followChannel() end
 function SF.registerEffect(id, def) SF.effects[id] = def end
 function SF.runEffect(c, id, target, data) SF.sent[#SF.sent + 1] = { id = id, target = target,
@@ -68,7 +79,7 @@ function SF.isNpc(c) return c.kind ~= nil end
 CharacterStat = { STRESS = { getMaximumValue = function() return 1 end, getMinimumValue = function() return 0 end },
     PANIC = { getMaximumValue = function() return 100 end, getMinimumValue = function() return 0 end },
     UNHAPPINESS = { getMaximumValue = function() return 100 end, getMinimumValue = function() return 0 end } }
-PhotonSword = { swingSound = function(tone, p) return tone .. p end }
+PhotonSword = { BLADE_TYPE = "PhotonSword.PhotonSword", BLADE_TRACK = "photonsword_blade", swingSound = function(tone, p) return tone .. p end }
 package.preload["PhotonSword/PS_Core"] = function() return PhotonSword end
 
 local objects = {}
@@ -749,6 +760,32 @@ do
         PS.BLADE_COLORS, PS.crystalType = colorsWas, crystalFnWas
     end
 
+    -- Hilts as loot (PS_Distributions.lua): in pawn shops and high-tech places.
+    do
+        local typeWas, mergeWas, fillWas = PS.HILT_TYPE, Events.OnPreDistributionMerge, Events.OnFillContainer
+        PS.HILT_TYPE = "PhotonSword.PhotonSwordHilt"
+        local merge
+        Events.OnPreDistributionMerge = { Add = function(fn) merge = fn end }
+        Events.OnFillContainer = { Add = function() end }
+        ProceduralDistributions = { list = setmetatable({}, { __index = function(t, k)
+            rawset(t, k, { items = {} })
+            return t[k]
+        end }) }
+        package.loaded["Items/ProceduralDistributions"] = ProceduralDistributions
+        require "PhotonSword/PS_Distributions"
+        merge()
+        local ok = PS.HILT_LOOT.PawnShopCases ~= nil and PS.HILT_LOOT.TestingLab ~= nil
+        for listName, weight in pairs(PS.HILT_LOOT) do
+            local items, found = ProceduralDistributions.list[listName].items, false
+            for i = 1, #items, 2 do
+                if items[i] == PS.HILT_TYPE and items[i + 1] == weight then found = true end
+            end
+            ok = ok and found
+        end
+        check(ok, "hilt loot: in pawn shops and high-tech places")
+        PS.HILT_TYPE, Events.OnPreDistributionMerge, Events.OnFillContainer = typeWas, mergeWas, fillWas
+    end
+
     -- Monastic Chamber Basements (PS_Basements.lua + PS_BasementDistributions.lua + .pzby files).
     do
         local regMap, regDefs
@@ -764,6 +801,13 @@ do
         SuburbsDistributions = SuburbsDistributions or {}
         package.loaded["Items/SuburbsDistributions"] = SuburbsDistributions
         require "PhotonSword/PS_Basements"
+        package.loaded["ArtifactParts/AP_Distributions"] = { PART_LOOT = { ["ArtifactParts.ClawMount"] = {} },
+            placeLoot = function(items, fullType, weight)
+                items[#items + 1] = fullType
+                items[#items + 1] = weight
+            end, getCrystals = function()
+            return { { fullType = "PhotonSword.PhotonCrystal_Blue" }, { fullType = "ArtifactParts.Crystal_Ember", effect = "ember" } }
+        end }
         require "PhotonSword/PS_BasementDistributions"
         check(PS.registerBasements() and regMap == "Muldraugh, KY"
             and regDefs.photonsword_monastic_n ~= nil and regDefs.photonsword_monastic_w ~= nil,
@@ -771,6 +815,12 @@ do
         local dist = SuburbsDistributions[PS.BASEMENT_ROOM]
         check(dist ~= nil and dist.shelves ~= nil and dist.crate ~= nil and #dist.shelves.items > 10,
             "monastic basements: registers SuburbsDistributions.photonsword_monastic with shelves and crates")
+        local embers, claws = 0, 0
+        for _, entry in ipairs(dist.crate.items) do
+            if entry == "ArtifactParts.Crystal_Ember" then embers = embers + 1 end
+            if entry == "ArtifactParts.ClawMount" then claws = claws + 1 end
+        end
+        check(embers == 1 and claws == 1, "monastic basements: the crates hold the crystals with effects and the parts")
         for _, name in ipairs({ "photonsword_monastic_n.pzby", "photonsword_monastic_w.pzby" }) do
             local f = io.open(here .. "/PhotonSword/Contents/mods/PhotonSwordSF/42/media/binmap/" .. name, "rb")
             local hdr = f and f:read(4) or nil
@@ -780,6 +830,7 @@ do
         Basements = nil
     end
 
+    -- The Monastic Shrine's effects (PS_ShrineShow.lua) are run whole in tests/test_shrine_show.lua.
     -- Monastic Shrine (PS_Shrine.lua): aura, resonance upgrade, recharge/overcharge, holo exchange, deep meditation.
     do
         local prevPath = package.path
@@ -894,6 +945,171 @@ dofile(here .. "/tests/holster.lua")(check, here)
 
 -- Stance and powers OnTick checks (tests/hygiene.lua).
 dofile(here .. "/tests/hygiene.lua")(check, here, shared, PS, SF)
+
+-- Progression (PS_Tracks.lua): every power in one track, with its texts, and each stat where it's read.
+do
+    require "PhotonSword/PS_Tracks"
+    local file = io.open(shared .. "Translate/EN/UI.json")
+    local strings = file:read("*a")
+    file:close()
+    local seen, texts = {}, {}
+    for _, def in pairs(SF.tracks) do
+        texts[#texts + 1], texts[#texts + 2] = def.name, def.description
+        for id in pairs(def.abilities) do seen[id] = (seen[id] or 0) + 1 end
+    end
+    for _, def in pairs(SF.enhancements) do
+        texts[#texts + 1], texts[#texts + 2] = def.name, def.description
+        for _, target in ipairs(def.target) do check(SF.tracks[target] ~= nil, "tracks: " .. def.id .. " fits " .. target) end
+    end
+    for _, power in ipairs(PS.POWERS) do check(seen[power.id] == 1, "tracks: " .. power.id .. " is in one track") end
+    for _, key in ipairs(texts) do
+        check(strings:find('"' .. key .. '"', 1, true) ~= nil, "tracks: " .. key .. " has its text")
+    end
+    check(SF.tracks.photonsword_blade.items[1] == "PhotonSword.PhotonSword", "tracks: the blade grows with the ignited sword")
+
+    local me = Char(10.5, 10.5)
+    local near = function(a, b) return math.abs(a - b) < 1e-6 end
+    local zed = Char(12.5, 10.5, { zombie = true })
+    local area = SF.charactersInArea
+    SF.charactersInArea = function() return SF.found or {} end
+    SF.found, SF.stats = { zed }, { power = 50 }
+    local data = { dx = 1, dy = 0 }
+    SF.abilities[PS.PUSH_ID].server(me, nil, nil, data)
+    check(data.power == 1.5 and near(zed.pushed, 2 + 4.5), "enhancements: a potent Push throws half as far again")
+    SF.stats = { chain = 2 }
+    SF.found = {}
+    for i = 1, 9 do SF.found[i] = Char(10.5 + i / 10, 11.5, { zombie = true }) end
+    data = {}
+    SF.abilities[PS.STORM_ID].server(me, SF.found[1], nil, data)
+    check(data.n == 6, "enhancements: Forked Storm arcs to two more (" .. tostring(data.n) .. ")")
+    data = { heavy = true }
+    SF.abilities[PS.STORM_ID].server(me, SF.found[1], nil, data)
+    local values = 0
+    for _ in pairs(data) do values = values + 1 end
+    check(data.n == 8 and values <= 32, "enhancements: a heavy one to 8, within what an effect carries")
+    local asked
+    local throwPath, thrown = PS.throwPath, PS.isIgnited
+    PS.throwPath = function(_, _, _, _, pierce) asked = pierce return {}, 0, 0 end
+    PS.isIgnited = function() return true end
+    me.held = { getFullType = function() return "PhotonSword.PhotonSword" end }
+    SF.stats = { pierce = 1 }
+    PS.throwServer(me, { x = 12, y = 10 })
+    check(asked == 2, "enhancements: Through Throw goes through one more")
+    PS.throwPath, PS.isIgnited = throwPath, thrown
+    local skill = PS.guardSkill
+    PS.guardSkill = function() return 0.5 end
+    SF.stats = {}
+    local chance = PS.deflectChance(me)
+    SF.stats = { guard = 10 }
+    check(near(PS.deflectChance(me), math.min(100, chance + 10)), "enhancements: Steady Guard, 10 points likelier")
+    PS.guardSkill = skill
+    SF.stats, SF.found, SF.charactersInArea = {}, nil, area
+
+    -- The battery drain, with one ignited blade carried.
+    local minute, charge
+    local wasEvents, wasPlayer, wasSync = Events, IsoPlayer, syncItemModData
+    Events = { EveryOneMinute = { Add = function(fn) minute = fn end } }
+    isClient = isClient or function() return false end
+    local blade = { getModData = function() return {} end }
+    local carrier = { isDead = function() return false end, getInventory = function()
+        return { getAllTypeRecurse = function() return { size = function() return 1 end, get = function() return blade end } end }
+    end }
+    IsoPlayer = { getPlayers = function() return { size = function() return 1 end, get = function() return carrier end } end }
+    syncItemModData = function() end
+    local wasPS = { PS.hasBattery, PS.getCharge, PS.setCharge, PS.getDrainPerMinute }
+    PS.hasBattery, PS.getCharge = function() return true end, function() return 0.5 end
+    PS.setCharge, PS.getDrainPerMinute = function(_, v) charge = v end, function() return 0.04 end
+    dofile(shared .. "../server/PhotonSword/PS_PowerDrain.lua")
+    minute()
+    check(near(charge, 0.46), "enhancements: a blade drains as ever with none")
+    SF.stats = { drain = -25 }
+    minute()
+    check(near(charge, 0.47), "enhancements: Thrifty Cell drains a quarter less")
+    SF.stats = {}
+    PS.hasBattery, PS.getCharge, PS.setCharge, PS.getDrainPerMinute = wasPS[1], wasPS[2], wasPS[3], wasPS[4]
+    Events, IsoPlayer, syncItemModData = wasEvents, wasPlayer, wasSync
+end
+
+do -- Points are for a hit or someone affected: a power at nothing is used, and says so (SF.NO_TARGET).
+    local me = Char(10.5, 10.5)
+    local area, kept = SF.charactersInArea, objects
+    SF.charactersInArea = function() return SF.found or {} end
+    local function use(id, data, target)
+        SF.awarded = nil
+        return SF.abilities[id].server(me, target, nil, data or {})
+    end
+    for i = #objects, 1, -1 do objects[i] = nil end
+    local foe = Char(12, 10.5, { kind = "alife" })
+    for name, id in pairs({ Push = PS.PUSH_ID, Fear = PS.FEAR_ID, Sense = PS.SENSE_ID }) do
+        SF.found = {}
+        local nothing = use(id, { dx = 1, dy = 0 })
+        SF.found = { foe }
+        local something = use(id, { dx = 1, dy = 0 })
+        check(nothing == SF.NO_TARGET and something == nil, "points: " .. name .. " gives them only with someone there")
+    end
+    SF.found = {}
+    check(use(PS.SUGGESTION_ID, { heavy = true }) == SF.NO_TARGET, "points: none for a heavy Suggestion to nobody")
+    local path, lit = PS.throwPath, PS.isIgnited
+    local hits = {}
+    PS.isIgnited, PS.throwPath = function() return true end, function() return hits, 12, 10 end
+    me.held = { getFullType = function() return "PhotonSword.PhotonSword" end, getMinDamage = function() return 1 end,
+        getMaxDamage = function() return 2 end }
+    check(use(PS.THROW_ID, { x = 12, y = 10 }) == SF.NO_TARGET, "points: none for a blade thrown at nothing")
+    hits = { foe }
+    check(use(PS.THROW_ID, { x = 12, y = 10 }) == nil, "points: a blade that strikes gives them")
+    PS.throwPath, PS.isIgnited = path, lit
+    foe.held = {}
+    SF.roll = 99
+    check(use(PS.PULL_ID, {}, foe) == SF.NO_TARGET, "points: none for a Pull that fails")
+    SF.roll = nil
+    -- Meditate and Rush give theirs once they've been gone through with.
+    check(use(PS.MEDITATE_ID) == SF.NO_TARGET and SF.awarded == nil, "points: none for sitting down to Meditate")
+    local tick = SF.channels[PS.MEDITATE_ID].tick
+    tick(me, nil, SF.startedWith, 3)
+    local early = SF.awarded
+    tick(me, nil, SF.startedWith, 3)
+    check(early == nil and SF.awarded == PS.MEDITATE_ID, "points: ... but for meditating a while")
+    check(use(PS.RUSH_ID) == SF.NO_TARGET, "points: none yet for a Rush begun")
+    SF.channels[PS.RUSH_ID].stop(me, nil, SF.startedWith, "walked")
+    local walked = SF.awarded
+    SF.channels[PS.RUSH_ID].stop(me, nil, SF.startedWith, "time")
+    check(walked == nil and SF.awarded == PS.RUSH_ID, "points: ... walked off it gives none, finished it does")
+    SF.charactersInArea, SF.found, objects = area, nil, kept
+end
+
+do -- The hotkeys (PS_Hotkeys.lua) are everyone's keys: without a photon sword in hand they do and say nothing.
+    local said, queued, held, carried = {}, 0, nil, { "hilt" }
+    local was = { Events, HaloTextHelper, getSpecificPlayer, isGamePaused, JoypadState, ISTimedActionQueue, Keyboard, getCell,
+        PhotonSword, PhotonSwordOptions, ISPhotonSwordBattery, ISInventoryPaneContextMenu, require, getText, instanceof }
+    Events = setmetatable({}, { __index = function() return { Add = function() end } end })
+    HaloTextHelper = { addBadText = function(_, text) said[#said + 1] = text end }
+    local who = { isDead = function() return false end, isPerformingAttackAnimation = function() return false end,
+        getVehicle = function() end, isAiming = function() return false end, getPrimaryHandItem = function() return held end }
+    getSpecificPlayer, isGamePaused = function() return who end, function() return false end
+    JoypadState, ISTimedActionQueue = { players = {} }, { queues = {}, add = function() queued = queued + 1 end }
+    Keyboard, getText = { KEY_NONE = 0 }, function(key) return key end
+    getCell, instanceof = function() return { getDrag = function() end } end, function() return false end
+    local blade = { isSharpenable = function() return false end }
+    PhotonSword = { getHeld = function() return held end, hasBattery = function() return false end, getCharge = function() return 0 end,
+        isIgnited = function() return false end, hasCrystal = function() return false end, findInInventory = function() return carried[1] end,
+        findBestBattery = function() return carried[2] end }
+    local function bound(key) return { getValue = function() return key end } end
+    PhotonSwordOptions = { toggleKey = bound(44), batteryKey = bound(19) }
+    ISPhotonSwordBattery, ISInventoryPaneContextMenu = { new = function() return {} end }, { transferIfNeeded = function() end }
+    require = function() end
+    dofile(shared .. "../client/PhotonSword/PS_Hotkeys.lua")
+    PhotonSword.onHotkey(19)
+    PhotonSword.onHotkey(44)
+    check(#said == 0 and queued == 0, "hotkeys: no sword in hand (one in the pack), nothing happens or is said")
+    held = blade
+    PhotonSword.onHotkey(19)
+    check(said[1] == "IGUI_PS_NoBetterBattery" and queued == 0, "hotkeys: in hand with no battery to swap in, it says so")
+    carried[2] = {}
+    PhotonSword.onHotkey(19)
+    check(#said == 1 and queued == 1, "hotkeys: in hand with a fresher battery, it's swapped in")
+    Events, HaloTextHelper, getSpecificPlayer, isGamePaused, JoypadState, ISTimedActionQueue, Keyboard, getCell, PhotonSword,
+        PhotonSwordOptions, ISPhotonSwordBattery, ISInventoryPaneContextMenu, require, getText, instanceof = unpack(was, 1, 15)
+end
 
 print = realPrint
 print(string.format("%d checks, %d failed", checks, fails))

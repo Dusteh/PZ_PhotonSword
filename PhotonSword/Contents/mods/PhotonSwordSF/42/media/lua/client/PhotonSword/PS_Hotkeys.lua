@@ -40,8 +40,11 @@ local function toggleBlade(playerObj)
     ISTimedActionQueue.add(ISPhotonSwordToggle:new(playerObj, item, ignite))
 end
 
--- Loads the fullest battery into the held (or first) hilt, swapping out a weaker one.
+-- Loads the fullest battery into the held hilt, swapping out a weaker one. With none in hand it does and says nothing:
+-- R is everyone's key.
 local function swapBattery(playerObj)
+    local item = PS.getHeld(playerObj)
+    if not item then return end
     -- The default key (R) also reloads guns, sharpens blades, and rotates placement cursors
     -- (ISFirearmRadialMenu.checkKey); leave it to those.
     local primary = playerObj:getPrimaryHandItem()
@@ -49,11 +52,6 @@ local function swapBattery(playerObj)
     if primary and primary:isSharpenable() then return end
     if getCell():getDrag(0) then return end
 
-    local item = PS.getHeld(playerObj) or PS.findInInventory(playerObj)
-    if not item then
-        sayBad(playerObj, "IGUI_PS_NoPhotonSword")
-        return
-    end
     if playerObj:isAiming() then return end
     if PS.isIgnited(item) then
         sayBad(playerObj, "IGUI_PS_ExtinguishFirst")
@@ -102,5 +100,6 @@ local function checkLowPower()
     end
 end
 
+PS.onHotkey = onKeyPressed -- for the tests
 Events.OnKeyPressed.Add(onKeyPressed)
 Events.EveryOneMinute.Add(checkLowPower)

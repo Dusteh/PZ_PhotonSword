@@ -373,6 +373,28 @@ test("items exist", function(t)
     end
 end)
 
+test("hilt loot", function(t)
+    local placed = {}
+    local function scan(node)
+        for key, value in pairs(node) do
+            if key == "procList" then
+                for _, entry in ipairs(value) do placed[entry.name] = true end
+            elseif type(value) == "table" then
+                scan(value)
+            end
+        end
+    end
+    scan(SuburbsDistributions)
+    for listName, weight in pairs(PS.HILT_LOOT) do
+        local list, found = ProceduralDistributions.list[listName], nil
+        for i = 1, list and #list.items or 0, 2 do
+            if list.items[i] == PS.HILT_TYPE then found = list.items[i + 1] end
+        end
+        t.eq(found, weight, "the hilt's weight in " .. listName)
+        t.ok(placed[listName], "no room uses " .. listName)
+    end
+end)
+
 test("hilt recipe loads", function(t)
     local recipe = getScriptManager():getCraftRecipe("PhotonSword.MakePhotonSwordHilt")
     t.need(recipe ~= nil, "PhotonSword.MakePhotonSwordHilt is missing")
@@ -425,6 +447,32 @@ test("crystals fit the hilt as weapon parts", function(t)
     local fittedBlade = t.item(PS.BLADE_TYPE)
     PS.fitCrystal(fittedBlade, "Red")
     t.ok(not fittedBlade:getWeaponPart(PS.CRYSTAL_PART):canDetach(t.player, fittedBlade), "detaches from a lit blade")
+end)
+
+test("parts stay on through igniting", function(t)
+    local AP = require "ArtifactParts/AP_API"
+    local hilt = t.item(PS.HILT_TYPE)
+    PS.setCharge(hilt, 1)
+    for _, fullType in ipairs({ AP.CLAW, AP.QUICK_WRAP, AP.WEIGHTED, PS.crystalType("Green") }) do
+        local part = instanceItem(fullType)
+        t.need(part ~= nil and part:canAttach(t.player, hilt), fullType .. " doesn't fit the hilt")
+        hilt:attachWeaponPart(t.player, part)
+    end
+    local speed = instanceItem(PS.BLADE_TYPE):getBaseSpeed()
+    local lit = PS.swap(t.player, hilt, true)
+    t.need(lit ~= nil, "ignite didn't make a blade")
+    t.cleanup(function() if lit:getContainer() then lit:getContainer():Remove(lit) end end)
+    for _, slot in ipairs(AP.SLOT_ORDER) do
+        t.ok(AP.fitted(lit, slot) ~= nil, "the " .. slot .. " didn't move to the blade")
+    end
+    t.ok(lit:getBaseSpeed() > speed, "the Quick Wrap doesn't speed up the blade")
+    t.ok(not AP.fitted(lit, "top"):canDetach(t.player, lit), "a part comes off a lit blade")
+    local dark = PS.swap(t.player, lit, false)
+    t.need(dark ~= nil, "extinguish didn't make a hilt")
+    t.cleanup(function() if dark:getContainer() then dark:getContainer():Remove(dark) end end)
+    for _, slot in ipairs(AP.SLOT_ORDER) do
+        t.ok(AP.fitted(dark, slot) ~= nil, "the " .. slot .. " didn't move back to the hilt")
+    end
 end)
 
 test("old Blade Color pick becomes one crystal", function(t)
@@ -905,6 +953,16 @@ test("a found blade gets a part-drained battery", function(t)
     t.ok(charge > 0 and charge <= .6, "charge " .. tostring(charge) .. " outside 20-60%")
 end, 40000)
 
+test("the hotkeys say and do nothing without a photon sword in hand", function(t)
+    if PS.getHeld(t.player) then t.skip("put the photon sword away first") end
+    local said = 0
+    t.stub(HaloTextHelper, "addBadText", function() said = said + 1 end)
+    PS.onHotkey(PhotonSwordOptions.batteryKey:getValue())
+    PS.onHotkey(PhotonSwordOptions.toggleKey:getValue())
+    t.eq(said, 0, "messages shown")
+    t.ok(t.player:getCharacterActions():isEmpty(), "nothing was started")
+end)
+
 test("a lit blade drains its battery", function(t)
     local item = t.item(PS.BLADE_TYPE)
     PS.setCharge(item, 1)
@@ -1360,3 +1418,68 @@ function PS.npcInCombat(zombie)
     if fn ~= nil then return fn() end
     return npcInCombat(zombie)
 end
+
+-- Progression (PS_Tracks.lua): your own points and slots are put back after.
+local function withTracks(t)
+    local md = t.player:getModData()
+    md.StyleFramework = md.StyleFramework or {}
+    local was = md.StyleFramework.progression
+    md.StyleFramework.progression = {}
+    t.cleanup(function() md.StyleFramework.progression = was end)
+end
+
+powerTest("a Push at nothing gives no points", function(t)
+    ready(t, false, "PushCooldown")
+    withTracks(t)
+    t.stub(SFP, "charactersInArea", function() return {} end)
+    t.stub(SFP, "strikeEnvironment", function() return 0 end)
+    local ok, why = SFP.useAbility(t.player, PS.PUSH_ID)
+    t.need(ok, "Push refused (" .. tostring(why) .. ")")
+    t.eq(SFP.getProgression(t.player, PS.TRACKS.force).points, 0, "points for a Push at nothing")
+end)
+
+powerTest("a Push that throws a zombie grows Photon Force", function(t)
+    ready(t, false, "PushCooldown")
+    withTracks(t)
+    zombieAhead(t)
+    local p, track = t.player, PS.TRACKS.force
+    local ok, why = SFP.useAbility(p, PS.PUSH_ID)
+    t.need(ok, "Push refused (" .. tostring(why) .. ")")
+    t.eq(SFP.getProgression(p, track).points, 2 * SFP.progressionRate(), "points for a Push")
+end)
+
+powerTest("the blade's enhancements: deflecting and the power cell", function(t)
+    withTracks(t)
+    local p, track = t.player, PS.BLADE_TRACK
+    local before = PS.deflectChance(p)
+    SFP.setProgressionPoints(p, track, 300, true)
+    for slot, id in ipairs({ "photonsword_guard", "photonsword_cell" }) do
+        local ok, why = SFP.equipEnhancement(p, track, slot, id)
+        t.need(ok, id .. " equips (" .. tostring(why) .. ")")
+    end
+    t.eq(PS.deflectChance(p), math.min(100, before + 10), "the chance to deflect")
+    t.eq(SFP.getTrackStat(p, track, "drain"), -25, "the cell's drain")
+end)
+
+powerTest("HIT A ZOMBIE WITH AN IGNITED BLADE within 20 s: the blade's track grows (a swing at nothing doesn't)", function(t)
+    withTracks(t)
+    if not PS.holdsIgnited(t.player) then t.skip("hold an ignited photon sword first") end
+    t.ok(t.waitFor(function() return SFP.getProgression(t.player, PS.BLADE_TRACK).points > 0 end, 20000),
+        "no hit counted")
+end)
+
+powerTest("WATCH: the Monastic Shrine's blades of light ignite round you, then flare; then they go out", function(t)
+    local Ritual, p = SFP._ShrineRitual, t.player
+    t.cleanup(function() Ritual.stop(p, "cancelled") end)
+    for _, run in ipairs({ { 8, "done" }, { 3, "cancelled" } }) do
+        Ritual.start(p, PS.SHRINE_ID, "recharge_cell", nil, run[1])
+        for i = 1, run[1] * 10 do
+            Ritual.progress(p, i / (run[1] * 10))
+            t.wait(100)
+        end
+        t.ok(PS.ShrineShow.count() == 1, "it's showing")
+        Ritual.stop(p, run[2])
+        t.ok(t.waitFor(function() return PS.ShrineShow.count() == 0 end, 3000), "it's gone after its ending")
+        t.wait(500)
+    end
+end)

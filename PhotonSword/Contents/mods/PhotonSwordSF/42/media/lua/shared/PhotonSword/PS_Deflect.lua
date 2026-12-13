@@ -33,6 +33,7 @@ require "PhotonSword/PS_Core"
 require "PhotonSword/PS_NpcArms" -- PS.PARRY_REACTION
 local SF = require "StyleFramework/SF_Combat"
 require "StyleFramework/SF_Block"
+require "StyleFramework/SF_Progression"
 local SFP = require "StyleFramework/SF_Powers" -- SF.bodyToken, SF.sameBody
 local PS = PhotonSword
 
@@ -105,7 +106,8 @@ end
 -- Percent chance player's guard deflects a bullet.
 function PS.deflectChance(player)
     local low, high = range("DeflectChanceMin", "DeflectChanceMax")
-    return 100 * (low + (high - low) * PS.guardSkill(player))
+    return math.min(100, 100 * (low + (high - low) * PS.guardSkill(player))
+        + SF.getTrackStat(player, PS.BLADE_TRACK, "guard")) -- Steady Guard (PS_Tracks.lua)
 end
 
 -- How much of a shotgun blast player's guard soaks (0-1): a share by guard skill, or all of it on a

@@ -17,6 +17,11 @@ module Base
             offset = -0.013 0.0001 0.0025,
             rotate = -23.8537 -86.6222 -22.0887,
         }
+        attachment artifact_parts
+        {
+            offset = 0.0 0.0 0.0,
+            rotate = 0.0 0.0 0.0,
+        }
     }
 
     model PhotonSword_Blade_Blue
@@ -32,6 +37,11 @@ module Base
         {
             offset = -0.013 0.0001 0.0025,
             rotate = -23.8537 -86.6222 -22.0887,
+        }
+        attachment artifact_parts
+        {
+            offset = 0.0 0.0 0.0,
+            rotate = 0.0 0.0 0.0,
         }
     }
 
@@ -49,6 +59,11 @@ module Base
             offset = -0.013 0.0001 0.0025,
             rotate = -23.8537 -86.6222 -22.0887,
         }
+        attachment artifact_parts
+        {
+            offset = 0.0 0.0 0.0,
+            rotate = 0.0 0.0 0.0,
+        }
     }
 
     model PhotonSword_Blade_Red
@@ -64,6 +79,11 @@ module Base
         {
             offset = -0.013 0.0001 0.0025,
             rotate = -23.8537 -86.6222 -22.0887,
+        }
+        attachment artifact_parts
+        {
+            offset = 0.0 0.0 0.0,
+            rotate = 0.0 0.0 0.0,
         }
     }
 
@@ -81,6 +101,11 @@ module Base
             offset = -0.013 0.0001 0.0025,
             rotate = -23.8537 -86.6222 -22.0887,
         }
+        attachment artifact_parts
+        {
+            offset = 0.0 0.0 0.0,
+            rotate = 0.0 0.0 0.0,
+        }
     }
 
     model PhotonSword_Blade_Yellow
@@ -96,6 +121,11 @@ module Base
         {
             offset = -0.013 0.0001 0.0025,
             rotate = -23.8537 -86.6222 -22.0887,
+        }
+        attachment artifact_parts
+        {
+            offset = 0.0 0.0 0.0,
+            rotate = 0.0 0.0 0.0,
         }
     }
 
@@ -113,6 +143,11 @@ module Base
             offset = -0.013 0.0001 0.0025,
             rotate = -23.8537 -86.6222 -22.0887,
         }
+        attachment artifact_parts
+        {
+            offset = 0.0 0.0 0.0,
+            rotate = 0.0 0.0 0.0,
+        }
     }
 
     model PhotonSword_Blade_Cyan
@@ -129,6 +164,11 @@ module Base
             offset = -0.013 0.0001 0.0025,
             rotate = -23.8537 -86.6222 -22.0887,
         }
+        attachment artifact_parts
+        {
+            offset = 0.0 0.0 0.0,
+            rotate = 0.0 0.0 0.0,
+        }
     }
 
     model PhotonSword_Blade_White
@@ -144,6 +184,158 @@ module Base
         {
             offset = -0.013 0.0001 0.0025,
             rotate = -23.8537 -86.6222 -22.0887,
+        }
+        attachment artifact_parts
+        {
+            offset = 0.0 0.0 0.0,
+            rotate = 0.0 0.0 0.0,
+        }
+    }
+
+    model PhotonSword_Blade_Ember
+    {
+        mesh = weapons/PhotonSword_Blade,
+        texture = weapons/PhotonSword_Blade_Ember,
+        attachment world
+        {
+            offset = 0.0155 0.2859 0.015,
+            rotate = -180.0 0.0 177.566,
+        }
+        attachment Bip01_Prop2
+        {
+            offset = -0.013 0.0001 0.0025,
+            rotate = -23.8537 -86.6222 -22.0887,
+        }
+        attachment artifact_parts
+        {
+            offset = 0.0 0.0 0.0,
+            rotate = 0.0 0.0 0.0,
+        }
+    }
+
+    model PhotonSword_Blade_Rime
+    {
+        mesh = weapons/PhotonSword_Blade,
+        texture = weapons/PhotonSword_Blade_Rime,
+        attachment world
+        {
+            offset = 0.0155 0.2859 0.015,
+            rotate = -180.0 0.0 177.566,
+        }
+        attachment Bip01_Prop2
+        {
+            offset = -0.013 0.0001 0.0025,
+            rotate = -23.8537 -86.6222 -22.0887,
+        }
+        attachment artifact_parts
+        {
+            offset = 0.0 0.0 0.0,
+            rotate = 0.0 0.0 0.0,
+        }
+    }
+
+    model PhotonSword_Blade_Force
+    {
+        mesh = weapons/PhotonSword_Blade,
+        texture = weapons/PhotonSword_Blade_Force,
+        attachment world
+        {
+            offset = 0.0155 0.2859 0.015,
+            rotate = -180.0 0.0 177.566,
+        }
+        attachment Bip01_Prop2
+        {
+            offset = -0.013 0.0001 0.0025,
+            rotate = -23.8537 -86.6222 -22.0887,
+        }
+        attachment artifact_parts
+        {
+            offset = 0.0 0.0 0.0,
+            rotate = 0.0 0.0 0.0,
+        }
+    }
+
+    model PhotonSword_Blade_Storm
+    {
+        mesh = weapons/PhotonSword_Blade,
+        texture = weapons/PhotonSword_Blade_Storm,
+        attachment world
+        {
+            offset = 0.0155 0.2859 0.015,
+            rotate = -180.0 0.0 177.566,
+        }
+        attachment Bip01_Prop2
+        {
+            offset = -0.013 0.0001 0.0025,
+            rotate = -23.8537 -86.6222 -22.0887,
+        }
+        attachment artifact_parts
+        {
+            offset = 0.0 0.0 0.0,
+            rotate = 0.0 0.0 0.0,
+        }
+    }
+
+    model PhotonSword_Blade_Siphon
+    {
+        mesh = weapons/PhotonSword_Blade,
+        texture = weapons/PhotonSword_Blade_Siphon,
+        attachment world
+        {
+            offset = 0.0155 0.2859 0.015,
+            rotate = -180.0 0.0 177.566,
+        }
+        attachment Bip01_Prop2
+        {
+            offset = -0.013 0.0001 0.0025,
+            rotate = -23.8537 -86.6222 -22.0887,
+        }
+        attachment artifact_parts
+        {
+            offset = 0.0 0.0 0.0,
+            rotate = 0.0 0.0 0.0,
+        }
+    }
+
+    model PhotonSword_Blade_Umbral
+    {
+        mesh = weapons/PhotonSword_Blade,
+        texture = weapons/PhotonSword_Blade_Umbral,
+        attachment world
+        {
+            offset = 0.0155 0.2859 0.015,
+            rotate = -180.0 0.0 177.566,
+        }
+        attachment Bip01_Prop2
+        {
+            offset = -0.013 0.0001 0.0025,
+            rotate = -23.8537 -86.6222 -22.0887,
+        }
+        attachment artifact_parts
+        {
+            offset = 0.0 0.0 0.0,
+            rotate = 0.0 0.0 0.0,
+        }
+    }
+
+    model PhotonSword_Blade_Prism
+    {
+        mesh = weapons/PhotonSword_Blade,
+        texture = weapons/PhotonSword_Blade_Prism,
+        attachment world
+        {
+            offset = 0.0155 0.2859 0.015,
+            rotate = -180.0 0.0 177.566,
+        }
+        attachment Bip01_Prop2
+        {
+            offset = -0.013 0.0001 0.0025,
+            rotate = -23.8537 -86.6222 -22.0887,
+        }
+        attachment artifact_parts
+        {
+            offset = 0.0 0.0 0.0,
+            rotate = 0.0 0.0 0.0,
         }
     }
 }

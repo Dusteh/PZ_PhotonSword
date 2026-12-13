@@ -5,6 +5,7 @@ require "PhotonSword/PS_Core"
 -- In single player this runs locally.
 
 local PS = PhotonSword
+local SF = require "StyleFramework/SF_Progression"
 
 local function getPlayers()
     if isServer() then return getOnlinePlayers() end
@@ -45,6 +46,8 @@ local function drainBlade(playerObj, blade, drain)
 end
 
 local function drainPlayer(playerObj, drain)
+    -- Thrifty Cell (PS_Tracks.lua): percent.
+    drain = drain * math.max(0.1, 1 + SF.getTrackStat(playerObj, PS.BLADE_TRACK, "drain") / 100)
     local blades = playerObj:getInventory():getAllTypeRecurse(PS.BLADE_TYPE)
     for i = blades:size() - 1, 0, -1 do
         drainBlade(playerObj, blades:get(i), drain)

@@ -3,26 +3,24 @@ require "PhotonSword/PS_Core"
 require "PhotonSword/PS_Powers"
 require "PhotonSword/PS_PowersMore"
 
--- Rare hilt and crystal spawns. Hilts spawn without a battery, so the player has to power them,
+-- Rare hilt and holo spawns (loose crystals are Artifact Parts' own loot, AP_Distributions.lua). Hilts spawn without a battery, so the player has to power them,
 -- and hold a crystal of a random color only at the Crystal Spawn Chance sandbox option.
 
 local PS = PhotonSword
 
-local HILT_SPAWNS = {
+PS.HILT_LOOT = {
     -- Ultra-rare ("legendary") container finds; primary paths are crafting a hilt or taking one from a survivor/NPC
-    -- corpse.
-    MedievalWeaponsJapan = 0.05,
+    -- corpse. Only lists some room uses (the in-game test "hilt loot" checks).
     PawnShopKnives = 0.02,
     PawnShopCases = 0.01,
     PawnShopGunsSpecial = 0.02,
-}
-
--- Weight for each crystal color; a container's roll picks a color evenly.
-local CRYSTAL_SPAWNS = {
-    JewelryGems = 0.15,
-    MedievalWeaponsJapan = 0.2,
-    MeleeWeapons_Late = 0.02,
-    CrateRandomJunk = 0.004,
+    -- High-tech places: laboratories, the radio factory, army electronics, university science stores, electronics stores
+    TestingLab = 0.05,
+    UniversityStorageScience = 0.03,
+    ArmyStorageElectronics = 0.03,
+    RadioFactoryComponents = 0.02,
+    ElectronicStoreCases = 0.01,
+    ElectronicStoreComputers = 0.01,
 }
 
 -- Weight for each holo (PS_Powers.lua: each teaches a power). Holo Spawn Chance (percent) thins them further.
@@ -113,17 +111,12 @@ local function addSpawn(listName, itemType, weight)
 end
 
 local function addSpawns()
-    for listName, weight in pairs(HILT_SPAWNS) do
+    for listName, weight in pairs(PS.HILT_LOOT) do
         addSpawn(listName, PS.HILT_TYPE, weight)
     end
     for listName, weight in pairs(HOLO_SPAWNS) do
         for _, power in ipairs(PS.POWERS) do
             addSpawn(listName, power.holo, weight)
-        end
-    end
-    for listName, weight in pairs(CRYSTAL_SPAWNS) do
-        for _, color in ipairs(PS.BLADE_COLORS) do
-            addSpawn(listName, PS.crystalType(color), weight)
         end
     end
 end
