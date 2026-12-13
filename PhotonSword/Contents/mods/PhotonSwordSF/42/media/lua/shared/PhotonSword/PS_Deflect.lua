@@ -210,7 +210,8 @@ end
 PS.soak = SF.soak
 
 -- Blocking melee strikes: a raised guard also stops a melee weapon's strike from in front of it (any melee
--- weapon, a photon sword's or not, since 2026-11-27), another player's or an NPC's (any NPC mod Style Framework knows). The ready stance rolls PS.blockChance, which
+-- weapon, a photon sword's or not, since 2026-11-27), another player's or an NPC's (any NPC mod Style Framework knows).
+-- The ready stance rolls PS.blockChance, which
 -- slides between the sandbox's BlockChanceMin and Max with guard skill (a mod's own guard can set its own
 -- chance). Each block costs PS.guardDrain, as a deflection does, and
 -- shows as "Blocked" with the spark. Two more hooks:
@@ -303,7 +304,8 @@ function PS.npcBlocks(attacker, npc, weapon)
     local blocked = PS.deflectSetting("BlockPhotonSwords") and not npc:isDead() and not npc:isOnFloor()
         and PS.isIgnited(npc:getPrimaryHandItem()) and (isServer() or PS.isNpcLit(npc))
         and faces(npc, attacker, f:getX(), f:getY(), ARC)
-        and ZombRand(100) < PS.deflectSetting(instanceof(attacker, "IsoPlayer") and "NpcBlockChance" or "NpcVsNpcBlockChance")
+        and ZombRand(100) < PS.deflectSetting(instanceof(attacker, "IsoPlayer") and "NpcBlockChance"
+            or "NpcVsNpcBlockChance")
     npcBlocked[npc] = { attacker = attacker, weapon = weapon, at = now, blocked = blocked, body = SFP.bodyToken(npc) }
     -- Showing the block runs under pcall: a failure there (an NPC mod's body, its animations) must not undo it.
     if blocked then pcall(PS.playNpcParry, npc) end

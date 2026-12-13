@@ -16,7 +16,8 @@ PSTest.suites = PSTest.suites or {}
 local suite = {
     name = "Photon Sword - Project A-Life NPCs", tests = {},
     available = function()
-        if not (ProjectALife and ProjectALife.Executor and ProjectALife.HumanDamage) then return false, "Project A-Life not loaded" end
+        if not (ProjectALife and ProjectALife.Executor and ProjectALife.HumanDamage) then return false,
+            "Project A-Life not loaded" end
         return true
     end,
 }
@@ -118,7 +119,8 @@ test("duel: two NPCs spawn with lit photon swords", function(t)
         local carried = duelist.shell:getInventory():getFirstTypeRecurse(PS.BLADE_TYPE)
         t.ok(PS.isIgnited(held), "the " .. duelist.color .. " duellist isn't holding the photon sword (holding "
             .. tostring(held and held:getFullType()) .. "; carried sword: "
-            .. (carried and (PS.getBladeColor(carried) .. ", issued=" .. tostring(carried:getModData().PS_npcIssued == true))
+            .. (carried and (PS.getBladeColor(carried) .. ", issued=" .. tostring(carried:getModData().PS_npcIssued
+                == true))
                 or "none") .. ")")
         if PS.isIgnited(held) then
             t.ok(held:getModData().PS_npcIssued == true, "a duellist's sword wasn't issued")
@@ -130,7 +132,8 @@ end, 110000)
 
 test("duel: blades light for the fight", function(t)
     local a, b = duelists(t)
-    t.ok(t.waitFor(function() return PS.isNpcLit(a) and PS.isNpcLit(b) end, 30000), "the blades didn't light (did they fight?)")
+    t.ok(t.waitFor(function() return PS.isNpcLit(a) and PS.isNpcLit(b) end, 30000),
+        "the blades didn't light (did they fight?)")
 end, 40000)
 
 test("duel: NPCs block each other's strikes", function(t)
@@ -160,10 +163,12 @@ test("duel: NPCs block each other's strikes", function(t)
     t.ok(t.waitFor(function() return blocks > 0 end, 30000), "no strike was blocked in 30 s")
     local hurt = a:getHealth() < healthA or b:getHealth() < healthB
     if #landed > 0 then
-        print("[PSATest] " .. blocks .. " duel strikes blocked, " .. #landed .. " couldn't be (the guard faces at >= 0.25): "
+        print("[PSATest] " .. blocks .. " duel strikes blocked, " .. #landed
+            .. " couldn't be (the guard faces at >= 0.25): "
             .. table.concat(landed, "; "))
     end
-    t.ok(not hurt or #landed > 0, "a duellist was hurt, but every strike between them was blocked (hurt by something else?)")
+    t.ok(not hurt or #landed > 0,
+        "a duellist was hurt, but every strike between them was blocked (hurt by something else?)")
 end, 40000)
 
 test("duel: a block is A-Life's blocked hit", function(t)

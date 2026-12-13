@@ -422,9 +422,9 @@ test("crystals fit the hilt as weapon parts", function(t)
     hilt:attachWeaponPart(t.player, crystal)
     t.eq(PS.getBladeColor(hilt), "Cyan", "color from the fitted part")
     t.ok(crystal:canDetach(t.player, hilt), "can't detach from an inert hilt")
-    local blade = t.item(PS.BLADE_TYPE)
-    PS.fitCrystal(blade, "Red")
-    t.ok(not blade:getWeaponPart(PS.CRYSTAL_PART):canDetach(t.player, blade), "detaches from a lit blade")
+    local fittedBlade = t.item(PS.BLADE_TYPE)
+    PS.fitCrystal(fittedBlade, "Red")
+    t.ok(not fittedBlade:getWeaponPart(PS.CRYSTAL_PART):canDetach(t.player, fittedBlade), "detaches from a lit blade")
 end)
 
 test("old Blade Color pick becomes one crystal", function(t)
@@ -438,10 +438,49 @@ test("old Blade Color pick becomes one crystal", function(t)
     t.cleanup(function()
         while inv:getCountTypeRecurse(fullType) > before do inv:RemoveOneOf(fullType) end
     end)
+    -- The server gives only to characters older than crystals: move the era so this one is, then isn't.
+    local era = ModData.getOrCreate("PhotonSword.CrystalEra")
+    local eraWas = era.PS_crystalEraHours
+    t.cleanup(function() era.PS_crystalEraHours = eraWas end)
+    local world, lived = getGameTime():getWorldAgeHours(), t.player:getHoursSurvived()
+    era.PS_crystalEraHours = world - lived + 1
     data.PS_crystalGiven = nil
     t.ok(PS.giveMigrationCrystal(t.player, "Orange"), "first call gave nothing")
     t.ok(not PS.giveMigrationCrystal(t.player, "Orange"), "second call gave another")
     t.eq(inv:getCountTypeRecurse(fullType) - before, 1, "crystals given")
+    era.PS_crystalEraHours = world - lived - 1
+    data.PS_crystalGiven = nil
+    t.ok(not PS.giveMigrationCrystal(t.player, "Orange"), "a character made after crystals got one")
+    t.ok(data.PS_crystalGiven == true, "the refused character isn't marked")
+    t.eq(inv:getCountTypeRecurse(fullType) - before, 1, "crystals after the refusal")
+end)
+
+test("shrine tooltip is translated and shrine uses stay out of the console", function(t)
+    t.need(PS.attuneMonasticResonance, "PhotonSword/PS_Shrine isn't loaded")
+    local text = getText("Tooltip_PS_ResonanceTier", "2", "30")
+    t.ok(text ~= "Tooltip_PS_ResonanceTier", "Tooltip_PS_ResonanceTier has no English text")
+    t.ok(text:find("2", 1, true) and text:find("30", 1, true), "the tier and drain aren't filled in: " .. text)
+    t.ok(not text:find("%", 1, true), "a bare percent would break setTooltip's String.format: " .. text)
+    t.ok(PS.trace == false, "PS.trace is on: every shrine use and cut prints (set PS.trace = false)")
+end)
+
+test("holster wraps are installed once", function(t)
+    t.need(PS.installHolsterHooks, "client/PhotonSword/PS_Holster.lua isn't loaded")
+    t.ok(ISUnequipAction._psHolsterHooked and ISAttachItemHotbar._psHolsterHooked, "not wrapped on OnGameStart")
+    local unequip, attach = ISUnequipAction.perform, ISAttachItemHotbar.perform
+    local u, a = PS.installHolsterHooks()
+    t.ok(u and a, "a target wasn't found (see console: hook_target_missing)")
+    t.ok(ISUnequipAction.perform == unequip and ISAttachItemHotbar.perform == attach, "a second install wrapped again")
+end)
+
+test("shrine messages are translated", function(t)
+    for _, key in ipairs({ "SelectHilt", "MaxResonance", "Attuned", "SelectCell", "Overcharged", "CellRecharged",
+        "Recharged", "SelectHolo", "NoInventory", "NoHolos", "Exchanged", "NoPlayer", "MindClears" }) do
+        local text = getText("IGUI_PS_Shrine_" .. key, "3")
+        t.ok(text ~= "IGUI_PS_Shrine_" .. key, "IGUI_PS_Shrine_" .. key .. " has no English text")
+    end
+    local full = getText("IGUI_PS_Shrine_Recharged")
+    t.ok(full:find("100%", 1, true) and not full:find("%%", 1, true), "the percent doesn't render as one %: " .. full)
 end)
 
 test("NPC blades are issued once", function(t)
@@ -651,7 +690,8 @@ test("NPC with a lit sword blocks a player's strike", function(t)
     t.ok(not PS.npcBlocks(t.player, npc, sword), "blocked with a dark blade")
     t.wait(400)
     t.need(npc:getPrimaryHandItem() == npcSword, "something else took the test zombie's sword while it waited (held: "
-        .. tostring(npc:getPrimaryHandItem() and npc:getPrimaryHandItem():getFullType()) .. "; " .. emptiedBy(watch) .. ")")
+        .. tostring(npc:getPrimaryHandItem() and npc:getPrimaryHandItem():getFullType()) .. "; " .. emptiedBy(watch)
+            .. ")")
     lightNpc(t, npc)
     npc:faceThisObject(t.player)
     t.ok(PS.npcBlocks(t.player, npc, sword), "a sure NPC block didn't block")
@@ -703,7 +743,8 @@ test("an NPC's block plays the parry", function(t)
         if #asked == 0 then return "asked by nothing else" end
         local now, parts = getTimestampMs(), {}
         for _, a in ipairs(asked) do
-            parts[#parts + 1] = a.attacker .. " with " .. a.weapon .. " -> " .. tostring(a.blocked) .. " " .. (now - a.ms) .. " ms ago"
+            parts[#parts + 1] = a.attacker .. " with " .. a.weapon .. " -> " .. tostring(a.blocked) .. " "
+                .. (now - a.ms) .. " ms ago"
         end
         return "asked earlier: " .. table.concat(parts, "; ")
     end
@@ -720,7 +761,8 @@ test("an NPC's block plays the parry", function(t)
     local sword = blade(t)
     if not npcBlocks(t.player, npc, sword) then
         -- Everything the block needs, then a second ask once any kept answer (300 ms) has run out.
-        local state = blockState(t, npc) .. "; " .. before .. "; chance=" .. tostring(PS.deflectSetting("NpcBlockChance"))
+        local state = blockState(t, npc) .. "; " .. before .. "; chance="
+            .. tostring(PS.deflectSetting("NpcBlockChance"))
             .. " npcBody=" .. tostring(PS.isNpcBody(npc)) .. " swordIgnited=" .. tostring(PS.isIgnited(sword))
             .. " dist=" .. string.format("%.2f", npc:DistTo(t.player))
         t.wait(350)
@@ -779,10 +821,11 @@ test("NPC blade lights for a fight and goes out after", function(t)
     end
     Events.OnWeaponHitCharacter.Add(shield)
     t.cleanup(function() Events.OnWeaponHitCharacter.Remove(shield) end)
-    local function alive(step)
+    local function alive(at)
         if npc:isDead() then
             local by = npc:getAttackedBy()
-            t.skip("the test zombie died " .. step .. " (last attacked by " .. tostring(by and (require("StyleFramework/SF_Npcs").npcKind(by) or by))
+            t.skip("the test zombie died " .. at .. " (last attacked by " .. tostring(by
+                and (require("StyleFramework/SF_Npcs").npcKind(by) or by))
                 .. "): run PSTest away from NPCs")
         end
     end
@@ -797,14 +840,17 @@ test("NPC blade lights for a fight and goes out after", function(t)
     t.ok(t.waitFor(function() return PS.isNpcLit(npc) or not npc:getPrimaryHandItem() or npc:isDead() end, 3000),
         "didn't ignite for a fight")
     alive("before it lit")
-    t.need(npc:getPrimaryHandItem() ~= nil, "something else emptied the test zombie's hand (" .. emptiedBy(watch) .. ")")
+    t.need(npc:getPrimaryHandItem() ~= nil, "something else emptied the test zombie's hand (" .. emptiedBy(watch)
+        .. ")")
     t.ok(npc:getPrimaryHandItem():getWeaponSprite() == "PhotonSword_Blade_Purple", "lit model isn't the blade")
     fighting = false
     t.ok(t.waitFor(function() return not PS.isNpcLit(npc) end, 8000), "didn't go out after the fight")
     alive("while lit (so it went out by dying, not by calming)")
-    t.need(npc:getPrimaryHandItem() ~= nil, "something else emptied the test zombie's hand (" .. emptiedBy(watch) .. ")")
+    t.need(npc:getPrimaryHandItem() ~= nil, "something else emptied the test zombie's hand (" .. emptiedBy(watch)
+        .. ")")
     -- The model follows within one update (100 ms): a fresh item in the hand is caught up then.
-    local function hilt() return npc:getPrimaryHandItem() and npc:getPrimaryHandItem():getWeaponSprite() == "PhotonSword_Hilt" end
+    local function hilt() return npc:getPrimaryHandItem() and npc:getPrimaryHandItem():getWeaponSprite()
+        == "PhotonSword_Hilt" end
     if not t.waitFor(hilt, 600) then
         alive("going dark")
         local held = npc:getPrimaryHandItem()
@@ -838,7 +884,8 @@ test("NPC that dies with its blade lit goes dark; a player who equips it sees it
         p:getInventory():AddItem(given)
     end
     p:setPrimaryHandItem(given)
-    t.ok(given:getWeaponSprite() == "PhotonSword_Blade_Purple", "in your hand it shows " .. tostring(given:getWeaponSprite()))
+    t.ok(given:getWeaponSprite() == "PhotonSword_Blade_Purple", "in your hand it shows "
+        .. tostring(given:getWeaponSprite()))
     print("[PSTest]         its corpse is left 2 tiles east: check it shows the hilt, not a lit blade")
 end)
 
@@ -1008,16 +1055,18 @@ powerTest("blade throw strikes a zombie ahead and the weapon stays yours", funct
     powerReady(t, false)
     emptyHands(t)
     local p = t.player
-    local blade = t.item(PS.BLADE_TYPE)
-    p:setPrimaryHandItem(blade)
-    p:setSecondaryHandItem(blade)
+    local heldBlade = t.item(PS.BLADE_TYPE)
+    p:setPrimaryHandItem(heldBlade)
+    p:setSecondaryHandItem(heldBlade)
     local zombie = zombieAhead(t)
     local health = zombie:getHealth()
     aimAt(t, function() return zombie:getX(), zombie:getY(), zombie end)
     local ok, why = SFP.useAbility(p, PS.THROW_ID)
     t.need(ok, "Blade Throw refused (" .. tostring(why) .. ")")
-    t.ok(t.waitFor(function() return zombie:isDead() or zombie:getHealth() < health end, 2000), "the zombie wasn't struck")
-    t.ok(t.waitFor(function() return p:getPrimaryHandItem() == blade end, 2000), "the photon sword isn't back in your hand")
+    t.ok(t.waitFor(function() return zombie:isDead() or zombie:getHealth() < health end, 2000),
+        "the zombie wasn't struck")
+    t.ok(t.waitFor(function() return p:getPrimaryHandItem() == heldBlade end, 2000),
+        "the photon sword isn't back in your hand")
 end, 10000)
 
 powerTest("blade throw needs an ignited photon sword in hand", function(t)
@@ -1067,7 +1116,8 @@ powerTest("grip chokes an NPC (any NPC mod)", function(t)
     t.ok(t.waitFor(function() return SFP.hasStatus(npc, "frozen") end, 1000), "the NPC (" .. tostring(SFP.npcKind(npc))
         .. ") isn't held")
     t.wait(2300)
-    t.ok(npc:isDead() or npc:getHealth() < health or (npc:getBodyDamage() and npc:getBodyDamage():getOverallBodyHealth() < 100),
+    t.ok(npc:isDead() or npc:getHealth() < health or (npc:getBodyDamage()
+        and npc:getBodyDamage():getOverallBodyHealth() < 100),
         "the NPC wasn't choked")
     SFP.useAbility(p, PS.GRIP_ID)
 end, 10000)
@@ -1117,7 +1167,8 @@ local function nearNpc(t, range)
         if not npc or o:DistTo(p) < npc:DistTo(p) then npc = o end
     end)
     if not npc then
-        t.skip("no NPC in sight within " .. range .. " tiles" .. (hidden > 0 and (" (" .. hidden .. " behind walls)") or ""))
+        t.skip("no NPC in sight within " .. range .. " tiles" .. (hidden > 0 and (" (" .. hidden .. " behind walls)")
+            or ""))
     end
     return npc
 end

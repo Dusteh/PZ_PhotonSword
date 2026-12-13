@@ -20,7 +20,8 @@ print = function(s) logged[#logged + 1] = s if tostring(s):find("^FAIL") then re
 local SF = { abilities = {}, calls = {} }
 function SF.registerAbilityGroup() end
 function SF.registerAbility(def) SF.abilities[def.id] = def end
-function SF.charactersInArea(x, y, z, r, opts) SF.calls.area = { x = x, y = y, r = r, opts = opts } return SF.found or {} end
+function SF.charactersInArea(x, y, z, r, opts) SF.calls.area = { x = x, y = y, r = r, opts = opts } return SF.found
+    or {} end
 function SF.push(c, fx, fy, tiles) c.pushed = tiles end
 function SF.knockDown(c) c.down = true end
 function SF.pushDown(c, fx, fy, tiles) c.pushed = tiles c.down = true return true end
@@ -48,7 +49,8 @@ function SF.registerMove(def) SF.moves[def.id] = def end
 function SF.getMove(id) return SF.moves[id] end
 SF.guards = {}
 function SF.addHitGuard(id, fn) SF.guards[id] = fn end
-function SF.damageCharacter(by, c, zd, share) c.damaged = (c.damaged or 0) + (c.zombie and zd or share) return true, {} end
+function SF.damageCharacter(by, c, zd, share) c.damaged = (c.damaged or 0) + (c.zombie and zd or share) return true,
+    {} end
 function SF.damageNpc(c, by, share) c.drained = share return true, { hp = 0.5 } end
 function SF.showNpcDamage(c, result) c.shownDamage = result end
 function SF.reachPoint(x0, y0, x1, y1) if SF.wallAt then return SF.wallAt, y1 end return x1, y1 end
@@ -58,7 +60,8 @@ function SF.registerChannel(id, def) SF.channels[id] = def end
 function SF.startChannel(c, id, target, data) SF.started[#SF.started + 1] = id return true end
 function SF.followChannel() end
 function SF.registerEffect(id, def) SF.effects[id] = def end
-function SF.runEffect(c, id, target, data) SF.sent[#SF.sent + 1] = { id = id, target = target, data = data } return true end
+function SF.runEffect(c, id, target, data) SF.sent[#SF.sent + 1] = { id = id, target = target,
+    data = data } return true end
 function SF.applyStatus(c, name, ms) c.status = name c.statusMs = ms return true end
 function SF.clearStatus(c, name) if c.status == name then c.status = nil end end
 function SF.isNpc(c) return c.kind ~= nil end
@@ -72,9 +75,10 @@ local objects = {}
 instanceof = function(o, class) return type(o) == "table" and o.class == class end
 getCell = function()
     return { getGridSquare = function(_, x, y)
-        local here = {}
-        for _, o in ipairs(objects) do if o.sx == x and o.sy == y then here[#here + 1] = o end end
-        return { getObjects = function() return { size = function() return #here end, get = function(_, i) return here[i + 1] end } end }
+        local found = {}
+        for _, o in ipairs(objects) do if o.sx == x and o.sy == y then found[#found + 1] = o end end
+        return { getObjects = function() return { size = function() return #found end, get = function(_,
+            i) return found[i + 1] end } end }
     end }
 end
 local function Opening(class, sx, sy, north)
@@ -112,25 +116,28 @@ require "PhotonSword/PS_PowersMore"
 local push = SF.abilities[PS.PUSH_ID]
 check(push ~= nil and push.group == PS.POWER_GROUP, "Push is registered in the powers group")
 check(push.known(Char(0, 0)) == false, "unknown until its holo is read")
-check(push.known(Char(0, 0, { recipes = { PS_Power_Push = true } })) == true, "reading the holo teaches it, no sword needed")
+check(push.known(Char(0, 0, { recipes = { PS_Power_Push = true } })) == true,
+    "reading the holo teaches it, no sword needed")
 SandboxVars = { PhotonSword = { PowersKnown = true } }
 check(push.known(Char(0, 0)) == true, "Known by Everyone: everyone knows it")
 SandboxVars = nil
 local holos = {}
 for _, power in ipairs(PS.POWERS) do holos[#holos + 1] = power.holo .. "=" .. power.learn end
 check(table.concat(holos, ",") == "PhotonSword.HoloPush=PS_Power_Push,PhotonSword.HoloPull=PS_Power_Pull,"
-    .. "PhotonSword.HoloThrow=PS_Power_Throw,PhotonSword.HoloGrip=PS_Power_Grip,PhotonSword.HoloMeditate=PS_Power_Meditate,"
+    .. "PhotonSword.HoloThrow=PS_Power_Throw,PhotonSword.HoloGrip=PS_Power_Grip,PhotonSword.HoloMeditate=PS_Power_Meditate," -- luacheck: ignore 631
     .. "PhotonSword.HoloLeap=PS_Power_Leap,PhotonSword.HoloRush=PS_Power_Rush,"
     .. "PhotonSword.HoloSuggestion=PS_Power_Suggestion,PhotonSword.HoloSense=PS_Power_Sense,"
     .. "PhotonSword.HoloStorm=PS_Power_Storm,PhotonSword.HoloDrain=PS_Power_Drain,PhotonSword.HoloFear=PS_Power_Fear",
     "twelve powers, each with its holo: " .. table.concat(holos, ","))
-local scripts = io.open(here .. "/PhotonSword/Contents/mods/PhotonSwordSF/42/media/scripts/item_photonsword_holos.txt"):read("*a")
+local scripts = io.open(here
+    .. "/PhotonSword/Contents/mods/PhotonSwordSF/42/media/scripts/item_photonsword_holos.txt"):read("*a")
 for _, power in ipairs(PS.POWERS) do
     local name = power.holo:match("%.(.+)$")
     check(scripts:find("item " .. name .. "%s*{[^}]*LearnedRecipes = " .. power.learn .. ",") ~= nil,
         name .. " is an item that teaches " .. power.learn)
 end
-check(math.abs(push.cost(nil, false).endurance - 0.12) < 1e-9 and math.abs(push.cost(nil, true).endurance - 0.18) < 1e-9,
+check(math.abs(push.cost(nil, false).endurance - 0.12) < 1e-9 and math.abs(push.cost(nil,
+    true).endurance - 0.18) < 1e-9,
     "costs endurance only, heavy half as much again")
 local caster = Char(10.5, 10.5)
 local target, data = push.aim(caster)
@@ -150,7 +157,8 @@ check(not zed.down and not window.smashed and door.damaged == nil, "a light Push
 push.server(caster, nil, nil, { dx = 1, dy = 0, heavy = true })
 a = SF.calls.area
 check(a.r == 5 and a.opts.cone[3] == 120 and zed.down and npc.down, "heavy: wider and farther, everyone knocked down")
-check(window.smashed and door.damaged == 60 and not behind.smashed, "heavy: windows and doors ahead battered, not behind")
+check(window.smashed and door.damaged == 60 and not behind.smashed,
+    "heavy: windows and doors ahead battered, not behind")
 SF.blocked = true
 window.smashed = false
 push.server(caster, nil, nil, { dx = 1, dy = 0, heavy = true })
@@ -161,7 +169,8 @@ check(push.server(caster, nil, nil, { dx = 0, dy = 0 }) == false, "no direction:
 local pull = SF.abilities[PS.PULL_ID]
 local holder = Char(12.5, 10.5, { kind = "bandits" })
 check(PS.pullChance(Char(0, 0), false) == 30 and PS.pullChance(Char(0, 0, { nimble = 5 }), false) == 65
-    and PS.pullChance(Char(0, 0, { nimble = 10 }), true) == 95, "the chance against a grip: 30%, 7% a Nimble level, heavy +20, 95% at most")
+    and PS.pullChance(Char(0, 0, { nimble = 10 }), true) == 95,
+        "the chance against a grip: 30%, 7% a Nimble level, heavy +20, 95% at most")
 local sword = { getID = function() return 7 end, getFullType = function() return "Base.Katana" end }
 holder.held = sword
 SF.roll = 50
@@ -180,13 +189,17 @@ SF.roll = nil
 
 -- Blade Throw: requires an ignited Photon Sword; strikes the first in its path (heavy: up to three), stopping at walls.
 local throw = SF.abilities[PS.THROW_ID]
-local machete = { class = "HandWeapon", isRanged = function() return false end, getFullType = function() return "Base.Machete" end,
+local machete = { class = "HandWeapon", isRanged = function() return false end,
+    getFullType = function() return "Base.Machete" end,
     getMinDamage = function() return 1 end, getMaxDamage = function() return 3 end }
-local blade = { class = "HandWeapon", isRanged = function() return false end, getFullType = function() return "PhotonSword.PhotonSwordBlue" end,
+local blade = { class = "HandWeapon", isRanged = function() return false end,
+    getFullType = function() return "PhotonSword.PhotonSwordBlue" end,
     getMinDamage = function() return 1 end, getMaxDamage = function() return 3 end }
-check(select(2, throw.aim(caster, false, { x = 14, y = 10.5 })) == "UI_PS_Power_Throw_NoBlade", "nothing to throw: refused")
+check(select(2, throw.aim(caster, false, { x = 14, y = 10.5 })) == "UI_PS_Power_Throw_NoBlade",
+    "nothing to throw: refused")
 caster.held = machete
-check(select(2, throw.aim(caster, false, { x = 14, y = 10.5 })) == "UI_PS_Power_Throw_NoBlade", "plain melee weapon: refused (ignited photon sword only)")
+check(select(2, throw.aim(caster, false, { x = 14, y = 10.5 })) == "UI_PS_Power_Throw_NoBlade",
+    "plain melee weapon: refused (ignited photon sword only)")
 caster.held = blade
 local a1, a2, a3 = Char(12.5, 10.5), Char(13.5, 10.5), Char(14.5, 10.5)
 local path = { a1, a2, a3 }
@@ -213,11 +226,14 @@ SF.blocked = false
 SF.found = {}
 local grip, gripCh = SF.abilities[PS.GRIP_ID], SF.channels[PS.GRIP_ID]
 local gz, gn = Char(13.5, 10.5, { zombie = true }), Char(12.5, 10.5, { kind = "alife" })
-check(select(2, grip.aim(caster, false, { x = 1, y = 1 })) == "UI_PS_Power_Grip_Nothing", "nothing under the cursor: refused")
-check(select(2, grip.aim(caster, false, { target = Char(13.5, 10.5, { realPlayer = true }) })) == "UI_PS_Power_Grip_Nothing",
+check(select(2, grip.aim(caster, false, { x = 1, y = 1 })) == "UI_PS_Power_Grip_Nothing",
+    "nothing under the cursor: refused")
+check(select(2, grip.aim(caster, false, { target = Char(13.5, 10.5, { realPlayer = true }) }))
+    == "UI_PS_Power_Grip_Nothing",
     "never a real player")
 grip.server(caster, gz, nil, {})
-check(gz.status == "frozen" and SF.started[#SF.started] == PS.GRIP_ID, "gripping a zombie holds it and starts the channel")
+check(gz.status == "frozen" and SF.started[#SF.started] == PS.GRIP_ID,
+    "gripping a zombie holds it and starts the channel")
 local zd = {}
 check(gripCh.tick(caster, gz, zd, 1.5) ~= false and #SF.sent == 0, "a gripped zombie is held, never choked")
 local nd = {}
@@ -251,7 +267,8 @@ function SF.charactersInArea(x, y, z, r, opts)
 end
 check(medCh.clientTick(caster, nil, {}, 1) == false, "a zombie near breaks it")
 check(select(2, med.aim(caster)) == "UI_PS_Power_Meditate_Disturbed", "... and won't let it begin")
-check(medCh.endurancePerSecond() < 0 and med.cost(nil, false).endurance == 0, "it costs nothing and gives endurance back")
+check(medCh.endurancePerSecond() < 0 and med.cost(nil, false).endurance == 0,
+    "it costs nothing and gives endurance back")
 SF.found = {}
 
 -- The further powers (PS_PowersMore.lua).
@@ -287,12 +304,15 @@ SF.sense = function(_, _, ms) senseMs = ms return 0 end
 me.isLocalPlayer = function() return true end
 me.getPerkLevel = function(_, perk) return perk == Perks.Tracking and 3 or 0 end
 A(PS.SENSE_ID).show(me, me, nil, {})
-check(senseMs == 900000, "Sense scales 300s per Tracking skill level (level 3 -> 900000 ms, got " .. tostring(senseMs) .. ")")
+check(senseMs == 900000, "Sense scales 300s per Tracking skill level (level 3 -> 900000 ms, got " .. tostring(senseMs)
+    .. ")")
 SF.sense = nil
 -- Mind powers: never a zombie; Suggestion & Drain find NPCs via direct target, cursor, or forward cone fallback.
 local zz = Char(12, 10, { zombie = true })
-check(select(2, A(PS.SUGGESTION_ID).aim(me, false, { target = zz })) == "UI_PS_Power_Mindless", "Suggestion: no mind in a zombie")
-check(select(2, A(PS.DRAIN_ID).aim(me, false, { target = zz })) == "UI_PS_Power_Drain_Zombie", "Drain never takes from a zombie")
+check(select(2, A(PS.SUGGESTION_ID).aim(me, false, { target = zz })) == "UI_PS_Power_Mindless",
+    "Suggestion: no mind in a zombie")
+check(select(2, A(PS.DRAIN_ID).aim(me, false, { target = zz })) == "UI_PS_Power_Drain_Zombie",
+    "Drain never takes from a zombie")
 local bandit = Char(12, 10, { kind = "bandits" })
 check(A(PS.SUGGESTION_ID).aim(me, false, { target = bandit }) == bandit, "Suggestion takes an NPC directly")
 SF.found = { bandit }
@@ -373,8 +393,8 @@ do
         ignited[b] = true
         return b
     end
-    local function Body(blade, class)
-        local z = { held = blade, dead = false, resets = 0, class = class or "IsoZombie" }
+    local function Body(weapon, class)
+        local z = { held = weapon, dead = false, resets = 0, class = class or "IsoZombie" }
         function z:getPrimaryHandItem() return self.held end
         function z:isDead() return self.dead end
         function z:playSound() end
@@ -386,15 +406,16 @@ do
     local tick = handlers.OnTick
     local function tickAt(ms) SF.now = ms tick() end
 
-    local blade = Blade()
-    local npc = Body(blade)
-    holders = { npc }
+    local npcBlade = Blade()
+    local guardNpc = Body(npcBlade)
+    holders = { guardNpc }
     tickAt(1000)
-    check(PS.isNpcLit(npc) and blade.sprite == "PhotonSword_Blade_Purple", "an NPC in a fight lights its blade")
-    npc.dead = true
+    check(PS.isNpcLit(guardNpc) and npcBlade.sprite == "PhotonSword_Blade_Purple", "an NPC in a fight lights its blade")
+    guardNpc.dead = true
     tickAt(1200)
-    check(not PS.isNpcLit(npc) and blade.sprite == "PhotonSword_Hilt", "an NPC that died lit goes dark, model and all")
-    check(npc.resets == 0, "... without a hands reset on the dying body")
+    check(not PS.isNpcLit(guardNpc) and npcBlade.sprite == "PhotonSword_Hilt",
+        "an NPC that died lit goes dark, model and all")
+    check(guardNpc.resets == 0, "... without a hands reset on the dying body")
 
     local blade2 = Blade()
     local npc2 = Body(blade2)
@@ -417,12 +438,14 @@ do
     -- The looted blade, still dark: a real player who equips it sees it lit; an NPC doesn't.
     local looter = Body(nil, "IsoPlayer")
     local before = #logged
-    check(PS.catchUpHeldModel(looter, blade) and blade.sprite == "PhotonSword_Blade_Purple" and looter.resets == 1,
+    check(PS.catchUpHeldModel(looter, npcBlade) and npcBlade.sprite == "PhotonSword_Blade_Purple" and looter.resets
+        == 1,
         "a player who equips a dark NPC blade gets its lit model")
     local sawRestore = false
-    for i = before + 1, #logged do if tostring(logged[i]):find("^%[PhotonSword%] blade_model_restored") then sawRestore = true end end
+    for i = before + 1,
+        #logged do if tostring(logged[i]):find("^%[PhotonSword%] blade_model_restored") then sawRestore = true end end
     check(sawRestore, "... and it logs blade_model_restored")
-    check(not PS.catchUpHeldModel(looter, blade), "... once: a lit model is left alone")
+    check(not PS.catchUpHeldModel(looter, npcBlade), "... once: a lit model is left alone")
     local npcPlayer = Body(nil, "IsoPlayer")
     npcPlayer.kind = "knoxbound"
     blade2.sprite = "PhotonSword_Hilt"
@@ -466,29 +489,33 @@ do
     local guardDef = registered[PS.GUARD_ABILITY]
     check(guardDef and guardDef.class == "block" and guardDef.auto == 10 and guardDef.known(),
         "guard: Photon Guard is a block ability, known to all, taken for its items over the framework's (auto 10)")
-    local blade = { lit = true, melee = true, isRanged = function() return false end }
+    local litBlade = { lit = true, melee = true, isRanged = function() return false end }
     local axe = { melee = true, isRanged = function() return false end }
     local pistol = { melee = false, isRanged = function() return true end }
-    check(guardDef.fits(nil, blade) and not guardDef.fits(nil, axe), "guard: it fits an ignited photon sword only")
-    check(PS.meleeStrike(axe) and PS.meleeStrike(blade) and not PS.meleeStrike(pistol) and not PS.meleeStrike(nil),
+    check(guardDef.fits(nil, litBlade) and not guardDef.fits(nil, axe), "guard: it fits an ignited photon sword only")
+    check(PS.meleeStrike(axe) and PS.meleeStrike(litBlade) and not PS.meleeStrike(pistol) and not PS.meleeStrike(nil),
         "guard: any melee weapon's strike is one it parries, not a gun's")
-    local me = { player = true, held = blade, ready = true }
-    check(PS.guardUp(me), "guard: aimed in the ready stance, the sword guards")
-    guarding[me] = true
-    active[me] = { id = "sf_block" }
-    check(PS.guardPickedElse(me) and not PS.guardUp(me), "guard: with another block ability up on the Guard key, it steps aside")
-    active[me] = registered[PS.GUARD_ABILITY]
-    check(not PS.guardPickedElse(me) and PS.guardUp(me), "guard: with Photon Guard up, it guards")
+    local guardian = { player = true, held = litBlade, ready = true }
+    check(PS.guardUp(guardian), "guard: aimed in the ready stance, the sword guards")
+    guarding[guardian] = true
+    active[guardian] = { id = "sf_block" }
+    check(PS.guardPickedElse(guardian) and not PS.guardUp(guardian),
+        "guard: with another block ability up on the Guard key, it steps aside")
+    active[guardian] = registered[PS.GUARD_ABILITY]
+    check(not PS.guardPickedElse(guardian) and PS.guardUp(guardian), "guard: with Photon Guard up, it guards")
     local zombie = { class = "IsoZombie" }
     local asked = 0
     local judgeBlow = PS.judgeBlow
     PS.judgeBlow = function() asked = asked + 1 return true end
-    check(guards.photonsword({ attacker = zombie, target = me, weapon = axe, authority = true }) == nil and asked == 0,
+    check(guards.photonsword({ attacker = zombie, target = guardian, weapon = axe, authority = true }) == nil and asked
+        == 0,
         "guard: with the Guard key up, its own hit guard leaves the hit to the framework's")
-    check(guardDef.block({ attacker = zombie, target = me, weapon = axe, authority = true }) == true and asked == 1,
+    check(guardDef.block({ attacker = zombie, target = guardian, weapon = axe, authority = true }) == true and asked
+        == 1,
         "guard: ... whose block ability parries the axe")
-    guarding[me] = nil
-    check(guards.photonsword({ attacker = zombie, target = me, weapon = axe, authority = true }) == true and asked == 2,
+    guarding[guardian] = nil
+    check(guards.photonsword({ attacker = zombie, target = guardian, weapon = axe, authority = true }) == true
+        and asked == 2,
         "guard: aimed, its own hit guard parries it")
     PS.judgeBlow = judgeBlow
     isClient, instanceof, ZombRand, Events = was.isClient, was.instanceof, was.ZombRand, was.Events
@@ -523,8 +550,10 @@ end
 -- Crouched, the picked poses have a node for the ordinary crouch and one for the low one beside a wall or furniture.
 do
     local root = here .. "/PhotonSword/Contents/mods/PhotonSwordSF/"
-    for _, node in ipairs({ { "idle/PSSneakPose", "PS_RestSneak", "false" }, { "idle/PSSneakPoseLow", "PS_RestSneakLow", "true" },
-            { "movement/PS_walkSneak", "PS_WalkSneak", "false" }, { "movement/PS_walkSneakLow", "PS_WalkSneakLow", "true" } }) do
+    for _, node in ipairs({ { "idle/PSSneakPose", "PS_RestSneak", "false" }, { "idle/PSSneakPoseLow",
+        "PS_RestSneakLow", "true" },
+            { "movement/PS_walkSneak", "PS_WalkSneak", "false" }, { "movement/PS_walkSneakLow", "PS_WalkSneakLow",
+                "true" } }) do
         local f = io.open(root .. "42/media/AnimSets/player/" .. node[1] .. ".xml")
         local xml = f and f:read("*a") or ""
         if f then f:close() end
@@ -555,7 +584,8 @@ do
         local nt = nf and nf:read("*a") or ""
         if nf then nf:close() end
         check(nt:find("<m_AnimName>" .. m.clip .. "</m_AnimName>", 1, true) ~= nil
-            and nt:find("<m_Name>SFMove</m_Name><m_Type>STRING</m_Type><m_Value>" .. m.id .. "</m_Value>", 1, true) ~= nil,
+            and nt:find("<m_Name>SFMove</m_Name><m_Type>STRING</m_Type><m_Value>" .. m.id .. "</m_Value>", 1, true)
+                ~= nil,
             "power moves: melee AnimSet node wires SFMove -> clip: " .. nodeName)
         local actName = "PS" .. m.clip:gsub("^PS_", "")
         for _, state in ipairs({ "idle", "aim", "aim-strafe", "strafe", "movement" }) do
@@ -563,8 +593,10 @@ do
             local at = af and af:read("*a") or ""
             if af then af:close() end
             check(at:find("<m_AnimName>" .. m.clip .. "</m_AnimName>", 1, true) ~= nil
-                and at:find("<m_Name>PSPower</m_Name><m_Type>STRING</m_Type><m_Value>" .. m.clip .. "</m_Value>", 1, true) ~= nil
-                and at:find("<m_Name>PSPowerCasting</m_Name><m_Type>BOOL</m_Type><m_Value>true</m_Value>", 1, true) ~= nil,
+                and at:find("<m_Name>PSPower</m_Name><m_Type>STRING</m_Type><m_Value>" .. m.clip .. "</m_Value>", 1,
+                    true) ~= nil
+                and at:find("<m_Name>PSPowerCasting</m_Name><m_Type>BOOL</m_Type><m_Value>true</m_Value>", 1, true)
+                    ~= nil,
                 "power moves: state AnimSet node (" .. state .. "): " .. actName)
         end
     end
@@ -609,7 +641,8 @@ do
     -- Grip targeting fallback: finds an A-Life NPC near the aim point or in front even when point.target is nil.
     do
         local gripCaster = Char(0, 0)
-        gripCaster.getForwardDirection = function() return { getX = function() return 1 end, getY = function() return 0 end } end
+        gripCaster.getForwardDirection = function() return { getX = function() return 1 end,
+            getY = function() return 0 end } end
         local alifeNpc = Char(3, 0, { npc = "alife" })
         local realArea = SF.charactersInArea
         SF.charactersInArea = function() return { alifeNpc } end
@@ -647,7 +680,8 @@ do
         SF.charactersInArea = function() return { zTarget } end
         SF.pushDown = function() order[#order + 1] = "push" end
         local pc = Char(0, 0)
-        pc.getForwardDirection = function() return { getX = function() return 1 end, getY = function() return 0 end } end
+        pc.getForwardDirection = function() return { getX = function() return 1 end,
+            getY = function() return 0 end } end
         PS.pushServer(pc, { heavy = true, dx = 1, dy = 0 })
         check(order[1] == "wall" and order[#order] == "push",
             "push: heavy Push breaks walls via SF.strikeEnvironment BEFORE pushing zombies")
@@ -749,33 +783,73 @@ do
     -- Monastic Shrine (PS_Shrine.lua): aura, resonance upgrade, recharge/overcharge, holo exchange, deep meditation.
     do
         local prevPath = package.path
-        package.path = here .. "/../style_framework/StyleFramework/Contents/mods/StyleFramework/42/media/lua/shared/?.lua;" .. package.path
-        local SF = require "StyleFramework/SF_Shrines"
+        package.path = here
+            .. "/../style_framework/StyleFramework/Contents/mods/StyleFramework/42/media/lua/shared/?.lua;"
+                .. package.path
+        local Shrines = require "StyleFramework/SF_Shrines"
         require "PhotonSword/PS_Shrine"
+        -- The shrine's player text is getText's: key and arguments, joined, so checks can read both.
+        local getTextWas = rawget(_G, "getText")
+        getText = function(key, ...) return table.concat({ key, ... }, "|") end
         package.path = prevPath
-        local def = SF.getShrine(PS.SHRINE_ID)
+        local def = Shrines.getShrine(PS.SHRINE_ID)
         check(def ~= nil and #def.actions == 4 and def.aura ~= nil and def.aura.clearNonZombieInfection == true,
             "monastic shrine: registered on SF_Shrines with 4 actions and sanctuary aura")
-        check(SF.getShrineForSprite("ps_shrine_01_4") == def, "monastic shrine: matches ps_shrine_01_* sprites")
+        check(Shrines.getShrineForSprite("ps_shrine_01_4") == def, "monastic shrine: matches ps_shrine_01_* sprites")
 
         local hiltType = PS.HILT_TYPE or "PhotonSword.PhotonSwordHilt"
         PS.HILT_TYPE = hiltType
-        local hMd = {}
+        local hMd, tooltip = {}, nil
         local mockHilt = {
             getFullType = function() return hiltType end,
             getModData = function() return hMd end,
             setCurrentUsesFloat = function(_, v) hMd._uses = v end,
-            setTooltip = function() end,
+            setTooltip = function(_, text) tooltip = text end,
         }
+        local loggedBefore = #logged
         local okA1 = PS.attuneMonasticResonance(nil, mockHilt)
         local okA2 = PS.attuneMonasticResonance(nil, mockHilt)
         check(okA1 and okA2 and PS.getResonanceTier(mockHilt) == 2,
             "monastic shrine: attunes Monastic Resonance up through tiers")
-        local okR = PS.rechargePowerCell(nil, mockHilt)
+        check(tooltip == "Tooltip_PS_ResonanceTier|2|30", "monastic shrine: tooltip translated: " .. tostring(tooltip))
+        check(#logged == loggedBefore, "monastic shrine: no console line per use with PS.trace off")
+        PS.trace = true
+        PS.attuneMonasticResonance(nil, mockHilt)
+        PS.trace = false
+        check(#logged > loggedBefore and tostring(logged[#logged]):find("^%[PhotonSword%] shrine_"),
+            "monastic shrine: PS.trace prints the use")
+        hMd[PS.RESONANCE_MODDATA] = 2
+        local tf = io.open(here .. "/PhotonSword/Contents/mods/PhotonSwordSF/42/media/lua/shared/Translate/EN/"
+            .. "Tooltip.json")
+        local tjson = tf and tf:read("*a") or ""
+        if tf then tf:close() end
+        local tierText = tjson:match('"Tooltip_PS_ResonanceTier": "([^"]*)"')
+        check(tierText and tierText:find("%%1") and tierText:find("%%2") and not tierText:gsub("%%[12]", ""):find("%%"),
+            "monastic shrine: tier tooltip in Tooltip.json, %1/%2 and no bare percent: " .. tostring(tierText))
+        local okR, msgR = PS.rechargePowerCell(nil, mockHilt)
         check(okR and hMd._uses == 1.0 and hMd.PSBattery == 1.0,
             "monastic shrine: recharges Photon Sword power cell to 100%")
+        check(msgR == "IGUI_PS_Shrine_Overcharged|24" or msgR == "IGUI_PS_Shrine_CellRecharged",
+            "monastic shrine: recharge message translated: " .. tostring(msgR))
+        local okBad, msgBad = PS.attuneMonasticResonance(nil, { getFullType = function() return "Base.Axe" end })
+        check(not okBad and msgBad == "IGUI_PS_Shrine_SelectHilt", "monastic shrine: refusal translated: "
+            .. tostring(msgBad))
+        -- Every key the shrine asks for is in IG_UI.json, and a literal percent there is %%.
+        local shrineSrc = io.open(here .. "/PhotonSword/Contents/mods/PhotonSwordSF/42/media/lua/shared/PhotonSword/"
+            .. "PS_Shrine.lua"):read("*a")
+        local igf = io.open(here .. "/PhotonSword/Contents/mods/PhotonSwordSF/42/media/lua/shared/Translate/EN/"
+            .. "IG_UI.json")
+        local ig = igf:read("*a")
+        igf:close()
+        local missing = {}
+        for key in shrineSrc:gmatch('getText%("(IGUI_PS_Shrine_[%w_]+)"') do
+            local text = ig:match('"' .. key .. '": "([^"]*)"')
+            if not text or text:gsub("%%%%", ""):gsub("%%%d", ""):find("%%") then missing[#missing + 1] = key end
+        end
+        check(#missing == 0, "monastic shrine: keys in IG_UI.json with %% for percent: " .. table.concat(missing, " "))
 
-        -- Natural progression: first ignition auto-learns Meditate, meditating teaches Push -> Pull -> Blade Throw (1/day).
+        -- Natural progression: first ignition auto-learns Meditate, meditating teaches Push -> Pull -> Blade Throw
+        -- (1/day).
         local prevGT = rawget(_G, "getGameTime")
         local worldHours = 10
         getGameTime = function() return { getWorldAgeHours = function() return worldHours end } end
@@ -808,52 +882,18 @@ do
         check(PS.meditateProgressTick(p, PS.MEDITATE_PROGRESS_SECONDS) == nil,
             "natural progression: stops once all 3 starter powers are learned")
         getGameTime = prevGT
+        getText = getTextWas
     end
 end
 
--- The ready stance's parry and beckon (PS_Stance.lua) play only while it's the aim pose shown, local or relayed.
-do
-    local client = here .. "/PhotonSword/Contents/mods/PhotonSwordSF/42/media/lua/client/PhotonSword/PS_Stance.lua"
-    local was = { Events = Events, IsoPlayer = IsoPlayer, ZombRand = ZombRand, options = PhotonSwordOptions,
-        holds = PS.holdsIgnited, yields = PS.yieldsStance, ready = PS.readyStance, parrying = PS.parrying,
-        now = SF.now, aim = PS.AIM_POSE, require = require }
-    local onUpdate
-    Events = { OnPlayerUpdate = { Add = function(fn) onUpdate = fn end }, OnTick = { Add = function() end } }
-    IsoPlayer = { isLocalPlayer = function() return true end }
-    PhotonSwordOptions = { beckonChance = { getValue = function() return 100 end } }
-    PS.AIM_POSE = "photonsword.aim"
-    require = function(name)
-        if name == "PhotonSword/PS_Options" or name == "PhotonSword/PS_Style" then return true end
-        return was.require(name)
-    end
-    local yields, parrying = false, false
-    PS.holdsIgnited = function() return true end
-    PS.yieldsStance = function() return yields end
-    PS.readyStance = function() return true end
-    PS.parrying = function() return parrying end
-    local vars = {}
-    local p = { setVariable = function(_, n, v) vars[n] = v end, getVariableString = function(_, n) return vars[n] or "" end,
-        isPlayerMoving = function() return false end, getPrimaryHandItem = function() end,
-        getSecondaryHandItem = function() end }
-    SF.roll = 0
-    assert(loadfile(client))()
-    require = was.require
-    local function at(ms) SF.now = ms onUpdate(p) end
-    parrying = true
-    at(0) at(3000)
-    check(vars.PSParry == false and vars.PSBeckon == false, "stance: with the game's aim, no parry or beckon")
-    vars.SFAimPose = "photonsword.aim"
-    at(3100)
-    check(vars.PSParry == true, "stance: in the picked ready stance, the parry shows")
-    at(6200)
-    check(vars.PSBeckon == true, "stance: and the beckon")
-    yields = true
-    at(6300)
-    check(vars.PSParry == false and vars.PSBeckon == false, "stance: out while another mod's animation has the sword")
-    Events, IsoPlayer, ZombRand, PhotonSwordOptions = was.Events, was.IsoPlayer, was.ZombRand, was.options
-    PS.holdsIgnited, PS.yieldsStance, PS.readyStance, PS.parrying = was.holds, was.yields, was.ready, was.parrying
-    SF.now, PS.AIM_POSE = was.now, was.aim
-end
+-- The crystal migration's server half (tests/migration.lua).
+dofile(here .. "/tests/migration.lua")(check, here)
+
+-- The holster wraps on vanilla's timed actions (tests/holster.lua).
+dofile(here .. "/tests/holster.lua")(check, here)
+
+-- Stance and powers OnTick checks (tests/hygiene.lua).
+dofile(here .. "/tests/hygiene.lua")(check, here, shared, PS, SF)
 
 print = realPrint
 print(string.format("%d checks, %d failed", checks, fails))

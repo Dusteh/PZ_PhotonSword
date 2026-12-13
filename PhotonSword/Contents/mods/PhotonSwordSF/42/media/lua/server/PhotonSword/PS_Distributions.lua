@@ -9,7 +9,8 @@ require "PhotonSword/PS_PowersMore"
 local PS = PhotonSword
 
 local HILT_SPAWNS = {
-    -- Ultra-rare ("legendary") container finds; primary paths are crafting a hilt or taking one from a survivor/NPC corpse.
+    -- Ultra-rare ("legendary") container finds; primary paths are crafting a hilt or taking one from a survivor/NPC
+    -- corpse.
     MedievalWeaponsJapan = 0.05,
     PawnShopKnives = 0.02,
     PawnShopCases = 0.01,
@@ -95,7 +96,8 @@ local function buildingKeyFor(container, roomName)
         return "d:" .. tostring(def:getX()) .. "," .. tostring(def:getY())
     end
     if sq and sq.getX and sq.getY then
-        return "r:" .. tostring(roomName) .. ":" .. tostring(math.floor(sq:getX() / 20)) .. "," .. tostring(math.floor(sq:getY() / 20))
+        return "r:" .. tostring(roomName) .. ":" .. tostring(math.floor(sq:getX() / 20)) .. ","
+            .. tostring(math.floor(sq:getY() / 20))
     end
     return nil
 end

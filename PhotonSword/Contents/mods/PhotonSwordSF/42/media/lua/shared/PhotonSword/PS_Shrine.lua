@@ -14,6 +14,11 @@ require "PhotonSword/PS_Powers"
 require "PhotonSword/PS_PowersMore"
 local SF = require "StyleFramework/SF_Shrines"
 local PS = PhotonSword
+-- PS.trace = true prints each shrine use and cut (PS_Cut.lua); off, normal play keeps them out of console.txt.
+PS.trace = PS.trace or false
+local function trace(line)
+    if PS.trace then print(line) end
+end
 
 PS.SHRINE_ID = "photonsword_shrine"
 PS.RESONANCE_MODDATA = "PSResonanceTier"
@@ -49,26 +54,27 @@ end
 
 function PS.attuneMonasticResonance(player, item)
     if not isHiltOrBlade(item) then
-        return false, "Select a Photon Sword hilt or blade."
+        return false, getText("IGUI_PS_Shrine_SelectHilt")
     end
     local maxTier = tonumber(settings().ShrineMaxResonanceTier) or 3
     local cur = PS.getResonanceTier(item)
     if cur >= maxTier then
-        return false, "Already attuned to maximum Monastic Resonance (Tier " .. maxTier .. ")."
+        return false, getText("IGUI_PS_Shrine_MaxResonance", tostring(maxTier))
     end
     local nextTier = cur + 1
     item:getModData()[PS.RESONANCE_MODDATA] = nextTier
     if item.setTooltip then
-        -- Never include raw '%' in setTooltip: PZ passes tooltips through Java String.format (Translator.getText).
-        item:setTooltip("Monastic Resonance Tier " .. nextTier .. " (-" .. (nextTier * 15) .. " pct battery drain)")
+        -- Never include raw '%' in setTooltip: PZ passes tooltips through Java String.format (Translator.getText),
+        -- so Tooltip_PS_ResonanceTier says "pct".
+        item:setTooltip(getText("Tooltip_PS_ResonanceTier", tostring(nextTier), tostring(nextTier * 15)))
     end
-    print("[PhotonSword] shrine_attune_resonance item=" .. tostring(item:getFullType()) .. " tier=" .. nextTier)
-    return true, "Attuned to Monastic Resonance Tier " .. nextTier .. "!"
+    trace("[PhotonSword] shrine_attune_resonance item=" .. tostring(item:getFullType()) .. " tier=" .. nextTier)
+    return true, getText("IGUI_PS_Shrine_Attuned", tostring(nextTier))
 end
 
 function PS.rechargePowerCell(player, item)
     if not (isHiltOrBlade(item) or isBattery(item)) then
-        return false, "Select a Photon Sword or Battery."
+        return false, getText("IGUI_PS_Shrine_SelectCell")
     end
     if item.setCurrentUsesFloat then
         item:setCurrentUsesFloat(1.0)
@@ -82,21 +88,21 @@ function PS.rechargePowerCell(player, item)
         if hours > 0 and getGameTime and getGameTime() then
             md[PS.OVERCHARGE_MODDATA] = getGameTime():getWorldAgeHours() + hours
         end
-        print("[PhotonSword] shrine_overcharge item=" .. tostring(item:getFullType()) .. " hours=" .. hours)
+        trace("[PhotonSword] shrine_overcharge item=" .. tostring(item:getFullType()) .. " hours=" .. hours)
         return true, hours > 0
-            and ("Recharged to 100% and Overcharged for " .. hours .. " in-game hours!")
-            or "Power cell recharged to 100%!"
+            and getText("IGUI_PS_Shrine_Overcharged", tostring(hours))
+            or getText("IGUI_PS_Shrine_CellRecharged")
     end
-    print("[PhotonSword] shrine_recharge_battery")
-    return true, "Battery recharged to 100%!"
+    trace("[PhotonSword] shrine_recharge_battery")
+    return true, getText("IGUI_PS_Shrine_Recharged")
 end
 
 function PS.exchangeHolo(player, item)
     if not isHolo(item) then
-        return false, "Select a Photon Power Holo."
+        return false, getText("IGUI_PS_Shrine_SelectHolo")
     end
     local inv = player and player:getInventory()
-    if not inv then return false, "No inventory." end
+    if not inv then return false, getText("IGUI_PS_Shrine_NoInventory") end
     local curType = item:getFullType()
     local unlearned, others = {}, {}
     for _, power in ipairs(PS.POWERS or {}) do
@@ -108,17 +114,17 @@ function PS.exchangeHolo(player, item)
         end
     end
     local pool = #unlearned > 0 and unlearned or others
-    if #pool == 0 then return false, "No other holos available." end
+    if #pool == 0 then return false, getText("IGUI_PS_Shrine_NoHolos") end
     local pick = pool[(ZombRand and ZombRand(#pool) + 1) or math.random(1, #pool)]
     inv:Remove(item)
     local given = inv:AddItem(pick)
     local name = given and given.getDisplayName and given:getDisplayName() or pick
-    print("[PhotonSword] shrine_exchange_holo from=" .. curType .. " to=" .. pick)
-    return true, "Exchanged holo for: " .. name .. "."
+    trace("[PhotonSword] shrine_exchange_holo from=" .. curType .. " to=" .. pick)
+    return true, getText("IGUI_PS_Shrine_Exchanged", name)
 end
 
 function PS.deepMeditation(player)
-    if not player then return false, "No player." end
+    if not player then return false, getText("IGUI_PS_Shrine_NoPlayer") end
     local stats = player.getStats and player:getStats()
     if stats then
         if CharacterStat then
@@ -133,13 +139,13 @@ function PS.deepMeditation(player)
             if stats.setPanic then stats:setPanic(0.0) end
         end
     end
-    print("[PhotonSword] shrine_deep_meditation")
-    return true, "Your mind clears — fatigue, stress, and panic wash away."
+    trace("[PhotonSword] shrine_deep_meditation")
+    return true, getText("IGUI_PS_Shrine_MindClears")
 end
 
 SF.registerShrine(PS.SHRINE_ID, {
     name = "Monastic Shrine",
-    description = "A serene sanctuary emitting a soft hum that wards off zombies and mends wounds while resting nearby.",
+    description = "A serene sanctuary emitting a soft hum that wards off zombies and mends wounds while resting nearby.", -- luacheck: ignore 631
     colour = { 0.35, 0.85, 1.0 },
     spritePrefix = "ps_shrine_01_",
     aura = {
@@ -169,7 +175,7 @@ SF.registerShrine(PS.SHRINE_ID, {
         {
             id = "recharge_cell",
             name = "Recharge & Overcharge Cell",
-            description = "Drag and drop a Photon Sword or Battery to restore 100% charge and overcharge a sword (10s cast).",
+            description = "Drag and drop a Photon Sword or Battery to restore 100% charge and overcharge a sword (10s cast).", -- luacheck: ignore 631
             kind = "item",
             castSeconds = 10,
             buttonLabel = "Recharge (10s)",
@@ -189,7 +195,7 @@ SF.registerShrine(PS.SHRINE_ID, {
         {
             id = "deep_meditation",
             name = "Deep Meditation",
-            description = "Enter a 10-second meditative trance to restore endurance and clear fatigue, stress, and panic.",
+            description = "Enter a 10-second meditative trance to restore endurance and clear fatigue, stress, and panic.", -- luacheck: ignore 631
             kind = "instant",
             castSeconds = 10,
             buttonLabel = "Meditate (10s)",
@@ -199,7 +205,8 @@ SF.registerShrine(PS.SHRINE_ID, {
 })
 
 if SF.registerConsumeOnRead then
-    SF.registerConsumeOnRead("PhotonSword.Holo", "The holo flickers and burns out as its knowledge settles into your mind.")
+    SF.registerConsumeOnRead("PhotonSword.Holo",
+        "The holo flickers and burns out as its knowledge settles into your mind.")
 end
 
 return PS

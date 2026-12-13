@@ -60,7 +60,8 @@ end
 function PSDevKit.setPowerKnown(player, learn, known)
     if known then
         if player:isRecipeKnown(learn) then return true end
-        if type(player.learnRecipe) == "function" and pcall(player.learnRecipe, player, learn) and player:isRecipeKnown(learn) then
+        if type(player.learnRecipe) == "function" and pcall(player.learnRecipe, player, learn)
+            and player:isRecipeKnown(learn) then
             return true
         end
         pcall(function() player:getKnownRecipes():add(learn) end)
@@ -74,7 +75,8 @@ function PSDevKit.learnPowers(known, player)
     player = player or getPlayer()
     if known == nil then known = true end
     for _, power in ipairs(PS.POWERS) do
-        print("[PSDevKit] " .. power.id .. " " .. (PSDevKit.setPowerKnown(player, power.learn, known) and (known and "known" or "forgotten")
+        print("[PSDevKit] " .. power.id .. " " .. (PSDevKit.setPowerKnown(player, power.learn, known) and (known
+            and "known" or "forgotten")
             or "NOT changed"))
     end
 end
@@ -114,7 +116,8 @@ function PSDevKit.setup(player)
     print("[PSDevKit] health down 20: Drain an NPC to get it back")
     if SFDevKit and SFDevKit.nearestNpc and not SFDevKit.nearestNpc(player, 8) then
         local r, why = PSDevKit.spawnNpc()
-        if not r then print("[PSDevKit] no NPC spawned (" .. tostring(why) .. "): Suggestion, Drain and Fear need one") end
+        if not r then print("[PSDevKit] no NPC spawned (" .. tostring(why)
+            .. "): Suggestion, Drain and Fear need one") end
     end
     print("[PSDevKit] ready: every power learned (slot them on the Abilities tab)")
 end
@@ -124,7 +127,8 @@ function PSDevKit.spawnSurvivorZombie(dx, dy)
     if not p then return nil end
     local outfits = PhotonSword.SURVIVOR_OUTFITS or { "Survivalist" }
     local outfit = outfits[ZombRand(#outfits) + 1]
-    local list = addZombiesInOutfit(math.floor(p:getX()) + (dx or 2), math.floor(p:getY()) + (dy or 0), math.floor(p:getZ()), 1, outfit, nil)
+    local list = addZombiesInOutfit(math.floor(p:getX()) + (dx or 2), math.floor(p:getY()) + (dy or 0),
+        math.floor(p:getZ()), 1, outfit, nil)
     local z = list and list:size() > 0 and list:get(0) or nil
     if not z then return nil end
     PhotonSword.markSurvivorZombie(z)
@@ -185,7 +189,8 @@ function PSDevKit.findBasements()
     local roomName = PhotonSword.BASEMENT_ROOM or "photonsword_monastic"
     local list = findRooms(roomName)
     if #list == 0 then
-        print("[PSDevKit] no " .. roomName .. " basements found in this save (start a new save or delete map_basements.bin)")
+        print("[PSDevKit] no " .. roomName
+            .. " basements found in this save (start a new save or delete map_basements.bin)")
         return list
     end
     print("[PSDevKit] found " .. #list .. " " .. roomName .. " basement(s); showing nearest:")
@@ -193,7 +198,7 @@ function PSDevKit.findBasements()
         local r = list[i]
         print(string.format("[PSDevKit]   #%d: (%d, %d, z=%d) dist=%s", i, r.x, r.y, r.z, tostring(r.dist or "?")))
     end
-    print("[PSDevKit] run PSDevKit.tpBasement(1) to teleport inside, or PSDevKit.tpBasement(1, true) for ground floor above it")
+    print("[PSDevKit] run PSDevKit.tpBasement(1) to teleport inside, or PSDevKit.tpBasement(1, true) for ground floor above it") -- luacheck: ignore 631
     return list
 end
 
@@ -212,7 +217,8 @@ function PSDevKit.tpBasement(index, above)
         p:setX(tx); p:setY(ty); p:setZ(tz)
         if p.setLx then p:setLx(tx); p:setLy(ty); p:setLz(tz) end
     end
-    print(string.format("[PSDevKit] teleported to monastic basement #%d at (%d, %d, z=%d)", index or 1, math.floor(tx), math.floor(ty), tz))
+    print(string.format("[PSDevKit] teleported to monastic basement #%d at (%d, %d, z=%d)", index or 1, math.floor(tx),
+        math.floor(ty), tz))
     return true
 end
 
@@ -230,7 +236,8 @@ function PSDevKit.spawnShrine(dx, dy)
     local o1 = IsoObject.new(cell, sq1, "ps_shrine_01_1")
     sq0:AddTileObject(o0)
     sq1:AddTileObject(o1)
-    print(string.format("[PSDevKit] placed 1x2 Monastic Shrine at (%d,%d)-(%d,%d): right-click or press E to use", x, y, x + 1, y))
+    print(string.format("[PSDevKit] placed 1x2 Monastic Shrine at (%d,%d)-(%d,%d): right-click or press E to use", x,
+        y, x + 1, y))
     return true
 end
 

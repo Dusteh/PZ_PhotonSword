@@ -44,7 +44,8 @@ local D = { PowersKnown = false, HoloSpawnChance = 100,
     ThrowRange = 8, ThrowDamage = 1.0, ThrowEndurance = 0.1, ThrowCooldown = 6, ThrowPierce = 3,
     GripRange = 6, GripEndurance = 0.05, GripEndurancePerSecond = 0.06, GripSeconds = 8, GripCooldown = 15,
     GripNpcDamage = 4, GripThrowTiles = 3,
-    MeditateSeconds = 60, MeditateCooldown = 30, MeditateEndurance = 0, MeditateEndurancePerSecond = 0.01, MeditateCalmPerSecond = 2,
+    MeditateSeconds = 60, MeditateCooldown = 30, MeditateEndurance = 0, MeditateEndurancePerSecond = 0.01,
+        MeditateCalmPerSecond = 2,
     MeditateDisturbRadius = 5 }
 PS.POWER_DEFAULTS = D
 
@@ -105,7 +106,8 @@ PS.registerPower = registerPower
 
 local function halo(character, key, good)
     if not (character and character.isLocalPlayer and character:isLocalPlayer() and HaloTextHelper) then return end
-    if good then HaloTextHelper.addGoodText(character, getText(key)) else HaloTextHelper.addBadText(character, getText(key)) end
+    if good then HaloTextHelper.addGoodText(character, getText(key)) else HaloTextHelper.addBadText(character,
+        getText(key)) end
 end
 PS.powerHalo = halo
 
@@ -179,7 +181,8 @@ function PS.pushServer(caster, data)
     local canPlayerBuilt = PS.canCutPlayerBuilt and PS.canCutPlayerBuilt() == true
     local canWorld = PS.canCutWorldObjects and PS.canCutWorldObjects() == true
     local canVeg = PS.canCutVegetation and PS.canCutVegetation() == true
-    local canDoors = PS.power("PushBreaksDoorsAndWindows") or (PS.canCutDoorsAndWindows and PS.canCutDoorsAndWindows() == true)
+    local canDoors = PS.power("PushBreaksDoorsAndWindows") or (PS.canCutDoorsAndWindows and PS.canCutDoorsAndWindows()
+        == true)
     if heavy and SF.strikeEnvironment and (canWalls or canPlayerBuilt or canWorld or canVeg) then
         local cell = getCell and getCell()
         local stepX = ux > 0.35 and 1 or (ux < -0.35 and -1 or 0)
@@ -200,7 +203,8 @@ function PS.pushServer(caster, data)
                 for sy = y0 - r, y0 + r do
                     local dx, dy = (sx + 0.5) - cx, (sy + 0.5) - cy
                     local d2 = dx * dx + dy * dy
-                    if (sx == x0 and sy == y0) or (d2 <= shape.range * shape.range and inCone(dx, dy, ux, uy, shape.degrees)) then
+                    if (sx == x0 and sy == y0) or (d2 <= shape.range * shape.range and inCone(dx, dy, ux, uy,
+                        shape.degrees)) then
                         sqs[#sqs + 1] = { sx = sx, sy = sy, d2 = d2 }
                     end
                 end
@@ -363,7 +367,8 @@ function PS.equipTick()
 end
 
 registerPower{
-    id = PS.PULL_ID, name = "Pull", range = 9, projectile = true, endurance = "PullEndurance", cooldown = "PullCooldown",
+    id = PS.PULL_ID, name = "Pull", range = 9, projectile = true, endurance = "PullEndurance",
+        cooldown = "PullCooldown",
     moves = { "ps.force_pull" },
     aim = function(character, heavy, point)
         local z = math.floor(character:getZ())
@@ -589,7 +594,8 @@ SF.registerChannel(PS.GRIP_ID, {
 })
 
 registerPower{
-    id = PS.GRIP_ID, name = "Grip", range = 8, projectile = true, endurance = "GripEndurance", cooldown = "GripCooldown",
+    id = PS.GRIP_ID, name = "Grip", range = 8, projectile = true, endurance = "GripEndurance",
+        cooldown = "GripCooldown",
     moves = { "ps.force_grip" }, channelId = PS.GRIP_ID,
     aim = function(character, heavy, point)
         local target = findGripTarget(character, point)
@@ -622,7 +628,8 @@ PS.MEDITATE_PROGRESSION = {
 PS.MEDITATE_PROGRESS_SECONDS = 20 -- focused meditation seconds needed per starter power
 PS.MEDITATE_PROGRESS_HOURS = 24   -- minimum in-game hours (1 day) between natural unlocks
 
--- First ignition of a photon sword auto-teaches Meditate so the player can unlock Push, Pull, and Blade Throw naturally.
+-- First ignition of a photon sword auto-teaches Meditate so the player can unlock Push, Pull, and Blade Throw
+-- naturally.
 function PS.onFirstIgnite(character)
     if not character or not character.learnRecipe then return false end
     if SF.isNpc and SF.isNpc(character) then return false end

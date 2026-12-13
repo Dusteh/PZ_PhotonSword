@@ -89,7 +89,8 @@ function PSDevKit.duel(options)
     for i, side in ipairs({ { color = "Blue", dx = distance }, { color = "Red", dx = -distance } }) do
         local result = S.rawSpawn(player, {
             profileIds = { profileId }, count = 1,
-            x = math.floor(player:getX() + side.dx), y = math.floor(player:getY() + away), z = math.floor(player:getZ()),
+            x = math.floor(player:getX() + side.dx), y = math.floor(player:getY() + away),
+                z = math.floor(player:getZ()),
             mode = options.mode or "hunt", radius = 12,
             playerStance = "neutral", groupWarfare = true, explicit = true,
             requestId = "psdevkit-duel-" .. stamp .. "-" .. i,
@@ -98,10 +99,12 @@ function PSDevKit.duel(options)
             duelGroups[result.groupId] = side.color
             spawned[#spawned + 1] = result.groupId
         else
-            print("[PSDevKit] duel: spawn " .. i .. " refused: " .. tostring(type(result) == "table" and result.reason or result))
+            print("[PSDevKit] duel: spawn " .. i .. " refused: " .. tostring(type(result) == "table" and result.reason
+                or result))
         end
     end
-    print("[PSDevKit] duel: " .. #spawned .. " of 2 NPCs (" .. profileId .. ") on their way, blue east, red west, meeting " .. away .. " tiles south of you")
+    print("[PSDevKit] duel: " .. #spawned .. " of 2 NPCs (" .. profileId
+        .. ") on their way, blue east, red west, meeting " .. away .. " tiles south of you")
     return #spawned == 2 and spawned or nil
 end
 

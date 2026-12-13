@@ -10,7 +10,9 @@ description = "Lint Lua, Python, and shell scripts"
 run = """
 luacheck --no-global --no-unused-args .
 ruff check .
-shellcheck deploy.sh release.sh
+# tools/common is a symlink to pz_modtools, absent in CI clones: its files can't be followed (SC1091), and
+# deploy.sh's $release is set by tools/common/lib.sh (SC2154).
+shellcheck -e SC1091,SC2154 deploy.sh release.sh
 """
 
 [tasks.test]
