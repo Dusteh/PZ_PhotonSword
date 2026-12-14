@@ -241,5 +241,17 @@
     "Sandbox_PhotonSword_ShrineMaxResonanceTier": "Shrine: Max Monastic Resonance Tier",
     "Sandbox_PhotonSword_ShrineMaxResonanceTier_tooltip": "Highest Monastic Resonance tier (1-3) that can be attuned onto a Photon Sword at a Monastic Shrine.",
     "Sandbox_PhotonSword_ShrineOverchargeHours": "Shrine: Power Cell Overcharge (In-Game Hours)",
-    "Sandbox_PhotonSword_ShrineOverchargeHours_tooltip": "How many in-game hours a Photon Sword remains overcharged (zero battery drain) after recharging at a Monastic Shrine (0 disables overcharge)."
+    "Sandbox_PhotonSword_ShrineOverchargeHours_tooltip": "How many in-game hours a Photon Sword remains overcharged (zero battery drain) after recharging at a Monastic Shrine (0 disables overcharge).",
+    "Sandbox_PhotonSword_MasteryXpRate": "Force Mastery: XP Rate (%%)",
+    "Sandbox_PhotonSword_MasteryXpRate_tooltip": "Percent multiplier for Force Mastery skill XP gained from Photon Powers and ignited blade strikes (100 is default, 0 disables XP).",
+    "Sandbox_PhotonSword_MasteryPower": "Force Mastery: Power per Level (%%)",
+    "Sandbox_PhotonSword_MasteryPower_tooltip": "Percent stronger Photon Powers become for each level of Force Mastery.",
+    "Sandbox_PhotonSword_MasteryReach": "Force Mastery: Reach per Level (%%)",
+    "Sandbox_PhotonSword_MasteryReach_tooltip": "Percent farther Photon Powers reach for each level of Force Mastery.",
+    "Sandbox_PhotonSword_GripHeavyRadius": "Heavy Grip: Base Area Radius (tiles)",
+    "Sandbox_PhotonSword_GripHeavyRadius_tooltip": "Base area-of-effect radius in tiles when casting Heavy Grip (Caps Lock) at Force Mastery level 0.",
+    "Sandbox_PhotonSword_GripHeavyRadiusPerLevel": "Heavy Grip: Extra Radius per Level (tiles)",
+    "Sandbox_PhotonSword_GripHeavyRadiusPerLevel_tooltip": "Additional area-of-effect radius in tiles added to Heavy Grip for each level of Force Mastery.",
+    "Sandbox_PhotonSword_GripHeavyMaxTargets": "Heavy Grip: Base Max Targets",
+    "Sandbox_PhotonSword_GripHeavyMaxTargets_tooltip": "Maximum number of zombies/NPCs held at once by Heavy Grip at Force Mastery level 0 (increases by +1 every 2 levels)."
 }

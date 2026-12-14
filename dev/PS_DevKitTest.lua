@@ -1468,6 +1468,15 @@ powerTest("HIT A ZOMBIE WITH AN IGNITED BLADE within 20 s: the blade's track gro
         "no hit counted")
 end)
 
+powerTest("Force Mastery perk and Heavy Grip AoE scaling", function(t)
+    t.ok(SFP.getMasteryPerk and SFP.getMasteryPerk(PS.MASTERY) ~= nil, "PhotonMastery perk loaded")
+    local p = t.player
+    local lvl = PS.masteryLevel(p)
+    t.ok(type(lvl) == "number" and lvl >= 0 and lvl <= 10, "Force Mastery level readable (" .. tostring(lvl) .. ")")
+    t.ok(PS.gripHeavyRadius(p) >= 2.0, "Heavy Grip AoE radius >= 2.0 (" .. tostring(PS.gripHeavyRadius(p)) .. ")")
+    t.ok(PS.gripHeavyMaxTargets(p) >= 6, "Heavy Grip max targets >= 6 (" .. tostring(PS.gripHeavyMaxTargets(p)) .. ")")
+end)
+
 powerTest("WATCH: the Monastic Shrine's blades of light ignite round you, then flare; then they go out", function(t)
     local Ritual, p = SFP._ShrineRitual, t.player
     t.cleanup(function() Ritual.stop(p, "cancelled") end)

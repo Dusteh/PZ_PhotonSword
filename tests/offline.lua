@@ -50,11 +50,19 @@ package.preload["StyleFramework/SF_Moves"] = function() return SF end
 package.preload["StyleFramework/SF_Techniques"] = function() return SF end
 package.preload["StyleFramework/SF_Progression"] = function() return SF end
 -- Progression: what's equipped is SF.stats ({ stat = value }, for every ability).
-SF.stats, SF.tracks, SF.enhancements = {}, {}, {}
+SF.stats, SF.tracks, SF.enhancements, SF.masteries, SF.itemSkills = {}, {}, {}, {}, {}
 function SF.getAbilityStat(_, _, stat) return SF.stats[stat] or 0 end
 function SF.getTrackStat(_, _, stat) return SF.stats[stat] or 0 end
 function SF.registerProgressionTrack(def) SF.tracks[def.id] = def end
 function SF.registerEnhancement(def) SF.enhancements[def.id] = def end
+function SF.registerMastery(def) SF.masteries[def.id] = def end
+function SF.addItemSkill(itemType, perk) SF.itemSkills[itemType] = perk end
+function SF.getMasteryLevel(c, id) return c and c.masteryLevel or 0 end
+function SF.masteryScale(c, id, name)
+    local m = SF.masteries[id]
+    local fn = m and m.scales and m.scales[name]
+    return fn and fn(SF.getMasteryLevel(c, id)) or 1
+end
 SF.moves = {}
 function SF.registerMove(def) SF.moves[def.id] = def end
 function SF.getMove(id) return SF.moves[id] end
@@ -1109,6 +1117,43 @@ do -- The hotkeys (PS_Hotkeys.lua) are everyone's keys: without a photon sword i
     check(#said == 1 and queued == 1, "hotkeys: in hand with a fresher battery, it's swapped in")
     Events, HaloTextHelper, getSpecificPlayer, isGamePaused, JoypadState, ISTimedActionQueue, Keyboard, getCell, PhotonSword,
         PhotonSwordOptions, ISPhotonSwordBattery, ISInventoryPaneContextMenu, require, getText, instanceof = unpack(was, 1, 15)
+end
+
+do -- Force Mastery base skill + level-scaling Heavy Grip AoE
+    check(SF.masteries[PS.MASTERY] ~= nil and SF.masteries[PS.MASTERY].perk == PS.MASTERY_PERK,
+        "mastery: Force Mastery registered on PhotonMastery perk")
+    check(SF.itemSkills[PS.BLADE_TYPE] == PS.MASTERY_PERK,
+        "mastery: ignited photon sword bound to PhotonMastery skill")
+
+    local nov = Char(0, 0, { masteryLevel = 0 })
+    local vet = Char(0, 0, { masteryLevel = 10 })
+    check(math.abs(PS.gripHeavyRadius(nov) - 2.0) < 0.001 and math.abs(PS.gripHeavyRadius(vet) - 5.5) < 0.001,
+        "mastery: Heavy Grip AoE radius scales from 2.0 (L0) to 5.5 (L10)")
+    check(PS.gripHeavyMaxTargets(nov) == 6 and PS.gripHeavyMaxTargets(vet) == 11,
+        "mastery: Heavy Grip max targets scales from 6 (L0) to 11 (L10)")
+    check(math.abs(PS.mastery(vet, "power") - 2.0) < 0.001 and math.abs(PS.mastery(vet, "reach") - 1.4) < 0.001,
+        "mastery: power and reach scales grow with Force Mastery level")
+
+    local z1 = Char(3, 0, { zombie = true, hp = 1.0 })
+    local z2 = Char(3.5, 0.5, { zombie = true, hp = 1.0 })
+    local z3 = Char(2.5, -0.5, { zombie = true, hp = 1.0 })
+    for _, z in ipairs({ z1, z2, z3 }) do
+        function z:getHealth() return self.hp end
+        function z:setHealth(v) self.hp = v end
+    end
+    local prevArea = SF.charactersInArea
+    SF.charactersInArea = function() return { z1, z2, z3 } end
+    local data = { heavy = true }
+    SF.abilities[PS.GRIP_ID].server(vet, z1, nil, data)
+    check(data.aoeTargets and #data.aoeTargets == 3 and z1.status == "frozen" and z2.status == "frozen" and z3.status == "frozen",
+        "heavy grip AoE: freezes all targets within the mastery-scaled radius")
+    PS.gripTick(vet, z1, data, 1.0)
+    check(z1.hp < 1.0 and z2.hp < 1.0 and z3.hp < 1.0,
+        "heavy grip AoE: telekinetic crush damages all held zombies each second")
+    PS.gripStop(vet, z1, data, "release")
+    check(z1.down and z2.down and z3.down and z1.status == nil and z2.status == nil and z3.status == nil,
+        "heavy grip AoE: release throws and knocks down all held targets")
+    SF.charactersInArea = prevArea
 end
 
 print = realPrint

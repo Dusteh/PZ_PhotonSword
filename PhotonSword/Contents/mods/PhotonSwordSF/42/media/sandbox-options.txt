@@ -299,3 +299,21 @@ option PhotonSword.FearEndurance
 
 option PhotonSword.FearCooldown
 {type = double, min = 0, max = 600, default = 25, page = PhotonSword, translation = PhotonSword_FearCooldown,}
+
+option PhotonSword.MasteryXpRate
+{type = integer, min = 0, max = 500, default = 100, page = PhotonSword, translation = PhotonSword_MasteryXpRate,}
+
+option PhotonSword.MasteryPower
+{type = integer, min = 0, max = 50, default = 10, page = PhotonSword, translation = PhotonSword_MasteryPower,}
+
+option PhotonSword.MasteryReach
+{type = integer, min = 0, max = 25, default = 4, page = PhotonSword, translation = PhotonSword_MasteryReach,}
+
+option PhotonSword.GripHeavyRadius
+{type = double, min = 1, max = 8, default = 2.0, page = PhotonSword, translation = PhotonSword_GripHeavyRadius,}
+
+option PhotonSword.GripHeavyRadiusPerLevel
+{type = double, min = 0, max = 1, default = 0.35, page = PhotonSword, translation = PhotonSword_GripHeavyRadiusPerLevel,}
+
+option PhotonSword.GripHeavyMaxTargets
+{type = integer, min = 1, max = 20, default = 6, page = PhotonSword, translation = PhotonSword_GripHeavyMaxTargets,}

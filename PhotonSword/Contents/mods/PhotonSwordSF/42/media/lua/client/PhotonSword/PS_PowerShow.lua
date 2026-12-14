@@ -178,10 +178,21 @@ function PS.showThrow(caster, weapon, ex, ey)
     }
 end
 
-function PS.showGrip(caster, target, heavy)
+function PS.showGrip(caster, target, heavy, aoeTargets, aoeX, aoeY, aoeRadius)
     if not caster or not target then return end
-    if target.setVariable then target:setVariable("PSGripped", true) end
-    grips[caster] = { target = target, heavy = heavy == true, fromMs = getTimestampMs() }
+    local list = (type(aoeTargets) == "table" and #aoeTargets > 0) and aoeTargets or { target }
+    for _, t in ipairs(list) do
+        if t and t.setVariable then t:setVariable("PSGripped", true) end
+    end
+    grips[caster] = {
+        target = target,
+        targets = list,
+        heavy = heavy == true,
+        aoeX = tonumber(aoeX) or target:getX(),
+        aoeY = tonumber(aoeY) or target:getY(),
+        aoeRadius = tonumber(aoeRadius),
+        fromMs = getTimestampMs(),
+    }
 end
 
 function PS.showGripRelease(target, heavy)
@@ -190,6 +201,11 @@ function PS.showGripRelease(target, heavy)
     if heavy then
         PS.showRing(target:getX(), target:getY(), target:getZ(), 2.2, 380, GRIP_COL, 0.05)
     end
+end
+
+function PS.showGripAreaRelease(x, y, z, radius)
+    if not x or not y then return end
+    PS.showRing(x, y, z or 0, (tonumber(radius) or 2.0) * 1.35, 440, HEAVY_COL, 0.05)
 end
 
 function PS.showMeditate(caster)
@@ -385,24 +401,38 @@ end
 
 local function drawGrips(now, ringTex, sparkTex)
     for caster, g in pairs(grips) do
-        local active = caster and not caster:isDead() and g.target and not g.target:isDead()
+        local list = g.targets or (g.target and { g.target }) or {}
+        local alive = {}
+        for _, t in ipairs(list) do
+            if t and not t:isDead() then alive[#alive + 1] = t end
+        end
+        local active = caster and not caster:isDead() and #alive > 0
             and SF.isChanneling and SF.isChanneling(caster, PS.GRIP_ID)
         if not active then
-            if g.target and g.target.setVariable then g.target:setVariable("PSGripped", false) end
+            for _, t in ipairs(list) do
+                if t and t.setVariable then t:setVariable("PSGripped", false) end
+            end
             grips[caster] = nil
         else
-            local tx, ty, tz = g.target:getX(), g.target:getY(), g.target:getZ()
             local pulse = 0.85 + 0.15 * math.sin(now * 0.012)
-            local sx, sy, zoom = toScreen(tx, ty, tz + CHEST + 0.24)
-            local sz = (g.heavy and 36 or 28) * pulse / zoom
-            drawTex(ringTex, sx, sy, sz, sz * 0.5, GRIP_COL, 0.85)
-            local cx, cy = caster:getX(), caster:getY()
-            for k = 1, 4 do
-                local f = ((now * 0.002 + k * 0.25) % 1.0)
-                local px, py = cx + (tx - cx) * f, cy + (ty - cy) * f
-                local msx, msy = toScreen(px, py, tz + CHEST + 0.12 * f)
-                local msz = 10 / zoom
-                drawTex(sparkTex, msx, msy, msz, msz, GRIP_COL, 0.55 * math.sin(f * math.pi))
+            local cx, cy, cz = caster:getX(), caster:getY(), caster:getZ()
+            if g.heavy and g.aoeRadius and g.aoeX and g.aoeY then
+                local ax, ay, azoom = toScreen(g.aoeX, g.aoeY, cz + 0.04)
+                local arad = g.aoeRadius * 48 * pulse / azoom
+                drawTex(ringTex, ax, ay, arad * 2, arad, HEAVY_COL, 0.55)
+            end
+            for _, t in ipairs(alive) do
+                local tx, ty, tz = t:getX(), t:getY(), t:getZ()
+                local sx, sy, zoom = toScreen(tx, ty, tz + CHEST + 0.24)
+                local sz = (g.heavy and 36 or 28) * pulse / zoom
+                drawTex(ringTex, sx, sy, sz, sz * 0.5, GRIP_COL, 0.85)
+                for k = 1, 4 do
+                    local f = ((now * 0.002 + k * 0.25) % 1.0)
+                    local px, py = cx + (tx - cx) * f, cy + (ty - cy) * f
+                    local msx, msy = toScreen(px, py, tz + CHEST + 0.12 * f)
+                    local msz = 10 / zoom
+                    drawTex(sparkTex, msx, msy, msz, msz, GRIP_COL, 0.55 * math.sin(f * math.pi))
+                end
             end
         end
     end

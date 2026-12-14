@@ -26,6 +26,7 @@ require "StyleFramework/SF_Channels"
 require "StyleFramework/SF_Environment"
 require "StyleFramework/SF_Npcs"
 require "PhotonSword/PS_Core"
+require "PhotonSword/PS_Mastery"
 require "PhotonSword/PS_PowerMoves"
 local PS = PhotonSword
 
@@ -88,8 +89,12 @@ local function registerPower(def)
         if innerShow then innerShow(caster, target, point, data) end
     end
     local server = function(caster, target, point, data)
-        -- What the power's own numbers are multiplied by, there and where it's shown (PS_Tracks.lua).
-        data.power = math.max(0, 1 + SF.getAbilityStat(caster, def.id, "power") / 100)
+        -- What the power's own numbers are multiplied by, there and where it's shown (PS_Tracks.lua + PS_Mastery.lua).
+        local enh = math.max(0, 1 + SF.getAbilityStat(caster, def.id, "power") / 100)
+        local masteryPower = PS.mastery and PS.mastery(caster, "power") or 1
+        data.power = enh * masteryPower
+        data.reach = PS.mastery and PS.mastery(caster, "reach") or 1
+        data.masteryLevel = PS.masteryLevel and PS.masteryLevel(caster) or 0
         if def.server then return def.server(caster, target, point, data) end
     end
     SF.registerAbility{
@@ -513,13 +518,39 @@ local function grippable(character)
     return character ~= nil and not character:isDead() and not SF.isRealPlayer(character)
 end
 
-local function inGrip(caster, target)
-    local range = PS.power("GripRange") + 1 -- a little slack while it struggles
+local function inGrip(caster, target, extraSlack)
+    local reach = PS.mastery and PS.mastery(caster, "reach") or 1
+    local range = PS.power("GripRange") * reach + 1 + (tonumber(extraSlack) or 0)
     local dx, dy = target:getX() - caster:getX(), target:getY() - caster:getY()
     return dx * dx + dy * dy <= range * range and math.floor(target:getZ()) == math.floor(caster:getZ())
         and SF.clearLine(caster:getX(), caster:getY(), target:getX(), target:getY(), math.floor(caster:getZ()))
 end
 PS.inGrip = inGrip
+
+-- Collects all grippable targets within `radius` of (cx, cy, z) for Heavy Grip AoE, nearest first, up to maxTargets.
+function PS.gripTargetsInArea(caster, cx, cy, z, radius, maxTargets, primary)
+    local out, seen = {}, {}
+    local cap = math.max(1, tonumber(maxTargets) or 6)
+    if grippable(primary) then
+        out[1] = primary
+        seen[primary] = true
+    end
+    local near = SF.charactersInArea(cx, cy, z, radius,
+        { except = caster, players = false, wants = grippable, sight = false })
+    table.sort(near, function(a, b)
+        local da = (a:getX() - cx) ^ 2 + (a:getY() - cy) ^ 2
+        local db = (b:getX() - cx) ^ 2 + (b:getY() - cy) ^ 2
+        return da < db
+    end)
+    for _, c in ipairs(near) do
+        if #out >= cap then break end
+        if not seen[c] and grippable(c) then
+            seen[c] = true
+            out[#out + 1] = c
+        end
+    end
+    return out
+end
 
 -- Finds a grippable target (NPC or zombie): direct cursor target first, then live cursor lookup (even without
 -- RMB aim), then nearest grippable near the aimed point, then nearest grippable in a 65-degree forward cone.
@@ -576,27 +607,64 @@ SF.registerEffect(PS.CHOKE_EFFECT, {
 })
 
 function PS.gripTick(caster, target, data, seconds)
-    if not inGrip(caster, target) then return false end
-    SF.applyStatus(target, "frozen", 600, caster)
-    if not SF.isMindless(target) then
-        data.choke = (tonumber(data.choke) or 0) + seconds
-        if data.choke >= 1 then
-            data.choke = data.choke - 1
-            local share = PS.power("GripNpcDamage") / 100 * (data.heavy and 2 or 1) * PS.castPower(data)
-            SF.runEffect(caster, PS.CHOKE_EFFECT, target, { share = share })
+    local list = (data and data.aoeTargets) or (target and { target }) or {}
+    local slack = data and data.aoeRadius or 0
+    local alive = {}
+    for _, t in ipairs(list) do
+        if grippable(t) and inGrip(caster, t, slack) then
+            SF.applyStatus(t, "frozen", 600, caster)
+            alive[#alive + 1] = t
+        elseif t and t.setVariable then
+            t:setVariable("PSGripped", false)
+            SF.clearStatus(t, "frozen")
+        end
+    end
+    if data and data.aoeTargets then
+        data.aoeTargets = alive
+    end
+    if #alive == 0 then return false end
+
+    data.choke = (tonumber(data.choke) or 0) + seconds
+    if data.choke >= 1 then
+        data.choke = data.choke - 1
+        local power = PS.castPower(data)
+        local lvl = tonumber(data.masteryLevel) or (PS.masteryLevel and PS.masteryLevel(caster) or 0)
+        for _, t in ipairs(alive) do
+            if not SF.isMindless(t) then
+                local share = PS.power("GripNpcDamage") / 100 * (data.heavy and 2 or 1) * power
+                SF.runEffect(caster, PS.CHOKE_EFFECT, t, { share = share })
+            elseif data.heavy and t.getHealth and t.setHealth then
+                -- Heavy Grip telekinetic crush scales with Force Mastery level on held zombies.
+                local crush = 0.08 * power * (1 + lvl * 0.15)
+                local hp = t:getHealth() or 0
+                if hp <= crush and t.Kill then
+                    pcall(t.Kill, t, caster)
+                else
+                    pcall(t.setHealth, t, math.max(0.01, hp - crush))
+                end
+            end
         end
     end
 end
 
 function PS.gripStop(caster, target, data, why)
-    if target and target.setVariable then target:setVariable("PSGripped", false) end
-    if not target or target:isDead() then return end
-    SF.clearStatus(target, "frozen")
-    if data.heavy and caster and not caster:isDead() then
-        SF.pushDown(target, caster:getX(), caster:getY(), PS.power("GripThrowTiles") * PS.castPower(data), caster)
-        if PS.showGripRelease then PS.showGripRelease(target, true) end
+    local list = (data and data.aoeTargets) or (target and { target }) or {}
+    local throwDist = PS.power("GripThrowTiles") * PS.castPower(data)
+    for _, t in ipairs(list) do
+        if t and t.setVariable then t:setVariable("PSGripped", false) end
+        if t and not t:isDead() then
+            SF.clearStatus(t, "frozen")
+            if data and data.heavy and caster and not caster:isDead() then
+                SF.pushDown(t, caster:getX(), caster:getY(), throwDist, caster)
+                if PS.showGripRelease then PS.showGripRelease(t, true) end
+            end
+        end
     end
-    log("power_grip_released", { why = why, heavy = data.heavy == true })
+    if data and data.heavy and data.aoeRadius and PS.showGripAreaRelease and caster then
+        PS.showGripAreaRelease(data.aoeX or (target and target:getX()) or caster:getX(),
+            data.aoeY or (target and target:getY()) or caster:getY(), caster:getZ(), data.aoeRadius)
+    end
+    log("power_grip_released", { why = why, heavy = data and data.heavy == true, targets = #list })
 end
 
 SF.registerChannel(PS.GRIP_ID, {
@@ -612,20 +680,54 @@ registerPower{
     moves = { "ps.force_grip" }, channelId = PS.GRIP_ID,
     aim = function(character, heavy, point)
         local target = findGripTarget(character, point)
-        if not target then return false, "UI_PS_Power_Grip_Nothing" end
-        return target, {}
+        if target then
+            local extra = heavy and { aoeX = target:getX(), aoeY = target:getY() } or {}
+            return target, extra
+        end
+        if heavy and point and tonumber(point.x) and tonumber(point.y) then
+            local radius = PS.gripHeavyRadius and PS.gripHeavyRadius(character) or 2.0
+            local maxT = PS.gripHeavyMaxTargets and PS.gripHeavyMaxTargets(character) or 6
+            local found = PS.gripTargetsInArea(character, point.x, point.y, character:getZ(), radius, maxT, nil)
+            if #found > 0 and inGrip(character, found[1], radius) then
+                return found[1], { aoeX = point.x, aoeY = point.y }
+            end
+        end
+        return false, "UI_PS_Power_Grip_Nothing"
     end,
     server = function(caster, target, point, data)
-        if not grippable(target) or not inGrip(caster, target) then return false end
-        SF.applyStatus(target, "frozen", 600, caster)
-        if target.setVariable then target:setVariable("PSGripped", true) end
-        SF.startChannel(caster, PS.GRIP_ID, target, data)
-        log("power_grip", { npc = SF.npcKind(target) or "zombie", heavy = data.heavy == true })
+        local heavy = data.heavy == true
+        local radius = heavy and (PS.gripHeavyRadius and PS.gripHeavyRadius(caster) or 2.0) or 0
+        if not grippable(target) or not inGrip(caster, target, radius) then return false end
+        if heavy then
+            local ax = tonumber(data.aoeX) or target:getX()
+            local ay = tonumber(data.aoeY) or target:getY()
+            local maxT = PS.gripHeavyMaxTargets and PS.gripHeavyMaxTargets(caster) or 6
+            local aoe = PS.gripTargetsInArea(caster, ax, ay, caster:getZ(), radius, maxT, target)
+            data.aoeTargets = aoe
+            data.aoeX, data.aoeY, data.aoeRadius = ax, ay, radius
+            for _, t in ipairs(aoe) do
+                SF.applyStatus(t, "frozen", 600, caster)
+                if t.setVariable then t:setVariable("PSGripped", true) end
+            end
+            SF.startChannel(caster, PS.GRIP_ID, target, data)
+            log("power_grip", { npc = SF.npcKind(target) or "zombie", heavy = true,
+                targets = #aoe, radius = radius, mastery = data.masteryLevel or 0 })
+        else
+            SF.applyStatus(target, "frozen", 600, caster)
+            if target.setVariable then target:setVariable("PSGripped", true) end
+            SF.startChannel(caster, PS.GRIP_ID, target, data)
+            log("power_grip", { npc = SF.npcKind(target) or "zombie", heavy = false, targets = 1 })
+        end
     end,
     show = function(caster, target, point, data)
-        if target and target.setVariable then target:setVariable("PSGripped", true) end
+        local targets = (data and data.aoeTargets) or (target and { target }) or {}
+        for _, t in ipairs(targets) do
+            if t and t.setVariable then t:setVariable("PSGripped", true) end
+        end
         if caster and caster:isLocalPlayer() then SF.followChannel(caster, PS.GRIP_ID, target, data) end
-        if caster and target and PS.showGrip then PS.showGrip(caster, target, data.heavy == true) end
+        if caster and target and PS.showGrip then
+            PS.showGrip(caster, target, data.heavy == true, data.aoeTargets, data.aoeX, data.aoeY, data.aoeRadius)
+        end
         if caster then PS.playSoundAt(caster, PS.humSound("Gritty")) end
     end,
 }
