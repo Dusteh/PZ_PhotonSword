@@ -23,7 +23,7 @@ local LENS = "media/textures/PS_LensRipple.png"
 
 local FORCE_COL = { 0.45, 0.82, 1.0 }
 local HEAVY_COL = { 0.65, 0.92, 1.0 }
-local GRIP_COL = { 0.65, 0.45, 1.0 }
+local GRIP_COL = { 0.42, 0.44, 0.48 }
 local MED_COL = { 0.72, 0.90, 1.0 }
 local MIND_COL = { 0.75, 0.68, 1.0 }
 local DRAIN_COL = SF.softRed({ 0.90, 0.20, 0.32 })
@@ -414,7 +414,8 @@ local function drawTethers(now, sparkTex, glowTex)
 end
 
 local function drawImplosions(now, ringTex, sparkTex, glowTex)
-    local white = { 0.95, 0.85, 1.0 }
+    local ash = { 0.74, 0.76, 0.80 }
+    local darkSmoke = { 0.08, 0.08, 0.10 }
     for i = #implosions, 1, -1 do
         local imp = implosions[i]
         local p = (now - imp.fromMs) / imp.ms
@@ -423,18 +424,18 @@ local function drawImplosions(now, ringTex, sparkTex, glowTex)
         else
             local sx, sy, zoom = toScreen(imp.x, imp.y, imp.z + CHEST * 0.7)
             local invZ = 1 / zoom
-            -- Bright central flash at the collision point.
+            -- Smokey dark-core burst with pale ash flash at the collision point.
             local flashA = (1 - p) * (1 - p)
             local flashSz = (90 + 130 * p) * invZ
-            drawTex(glowTex, sx, sy, flashSz, flashSz, GRIP_COL, 0.95 * flashA)
-            drawTex(sparkTex, sx, sy, flashSz * 0.65, flashSz * 0.65, white, 0.90 * flashA)
-            -- Rapid contracting collapse ring during the first 35%, then expanding shock ring.
+            drawTex(glowTex, sx, sy, flashSz, flashSz, darkSmoke, 0.92 * flashA)
+            drawTex(sparkTex, sx, sy, flashSz * 0.65, flashSz * 0.65, ash, 0.85 * flashA)
+            -- Rapid contracting collapse ring during the first 35%.
             if p < 0.35 then
                 local cp = p / 0.35
                 local csz = (180 * (1 - cp) + 24) * invZ
-                drawTex(ringTex, sx, sy, csz, csz * 0.55, white, 0.9 * (1 - cp * 0.3))
+                drawTex(ringTex, sx, sy, csz, csz * 0.55, ash, 0.88 * (1 - cp * 0.3))
             end
-            -- Radial collision sparks flying outward from impact.
+            -- Radial smoke/ash streaks flying outward from impact.
             for k = 1, 8 do
                 local ang = k * 0.7854 + 0.25
                 local dist = (0.3 + imp.radius * 0.75 * p)
@@ -442,14 +443,14 @@ local function drawImplosions(now, ringTex, sparkTex, glowTex)
                 local py = imp.y + math.sin(ang) * dist
                 local psx, psy = toScreen(px, py, imp.z + CHEST * (0.7 + 0.3 * math.sin(p * math.pi)))
                 local psz = (28 * (1 - p * 0.6)) * invZ
-                drawTex(sparkTex, psx, psy, psz, psz, k % 2 == 0 and white or GRIP_COL, 0.92 * (1 - p))
+                drawTex(sparkTex, psx, psy, psz, psz, k % 2 == 0 and ash or GRIP_COL, 0.90 * (1 - p))
             end
         end
     end
 end
 
 local function drawGrips(now, ringTex, sparkTex, glowTex)
-    local darkCore = { 0.12, 0.04, 0.22 }
+    local darkCore = { 0.05, 0.05, 0.07 }
     for caster, g in pairs(grips) do
         local list = g.targets or (g.target and { g.target }) or {}
         local alive = {}
