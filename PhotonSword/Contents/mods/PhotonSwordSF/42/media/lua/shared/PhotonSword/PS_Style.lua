@@ -132,6 +132,14 @@ if SF.registerBisection then
         cauterize = true,
         minDamage = 0.3,
         glowColor = { 1.0, 0.48, 0.14 },
+        moveCuts = {
+            cut1   = { cut = "arm",   chanceMult = 1.2 }, -- diagonal slash: arm sever (ZD) or waist fallback
+            cut2   = { cut = "waist", chanceMult = 1.5 }, -- horizontal sweep: favors waist bisection
+            cut3   = { cut = "arm",   chanceMult = 1.2 }, -- return diagonal slash: arm sever (ZD) or waist fallback
+            cleave = { cut = "waist", chanceMult = 2.0 }, -- heavy wide cleave: high waist bisection chance
+            slam   = { cut = "head",  chanceMult = 1.6 }, -- heavy overhead slam: decapitation (ZD) or waist fallback
+            thrust = { cut = "none",  chanceMult = 0.0 }, -- lunging stab: does not bisect
+        },
     }
 end
 
