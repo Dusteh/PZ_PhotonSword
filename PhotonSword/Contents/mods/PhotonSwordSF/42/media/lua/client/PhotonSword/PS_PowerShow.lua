@@ -180,12 +180,12 @@ function PS.showThrow(caster, weapon, ex, ey)
 end
 
 function PS.showGrip(caster, target, heavy, aoeTargets, aoeX, aoeY, aoeRadius, soundId, soundName)
-    if not caster or not target then return end
+    if not caster or (not target and not heavy) then return end
     local prev = grips[caster]
     if prev and PS.stopSoundAt then
         PS.stopSoundAt(caster, prev.soundId, prev.soundName)
     end
-    local list = (type(aoeTargets) == "table" and #aoeTargets > 0) and aoeTargets or { target }
+    local list = (type(aoeTargets) == "table" and #aoeTargets > 0) and aoeTargets or (target and { target } or {})
     for _, t in ipairs(list) do
         if t and t.setVariable then t:setVariable("PSGripped", true) end
     end
@@ -193,8 +193,8 @@ function PS.showGrip(caster, target, heavy, aoeTargets, aoeX, aoeY, aoeRadius, s
         target = target,
         targets = list,
         heavy = heavy == true,
-        aoeX = tonumber(aoeX) or target:getX(),
-        aoeY = tonumber(aoeY) or target:getY(),
+        aoeX = tonumber(aoeX) or (target and target:getX()) or caster:getX(),
+        aoeY = tonumber(aoeY) or (target and target:getY()) or caster:getY(),
         aoeRadius = tonumber(aoeRadius),
         soundId = soundId,
         soundName = soundName,
@@ -456,7 +456,7 @@ local function drawGrips(now, ringTex, sparkTex, glowTex)
         for _, t in ipairs(list) do
             if t and not t:isDead() then alive[#alive + 1] = t end
         end
-        local active = caster and not caster:isDead() and #alive > 0
+        local active = caster and not caster:isDead() and (g.heavy or #alive > 0)
             and SF.isChanneling and SF.isChanneling(caster, PS.GRIP_ID)
         if not active then
             if PS.stopSoundAt then PS.stopSoundAt(caster, g.soundId, g.soundName) end
@@ -502,11 +502,8 @@ local function drawGrips(now, ringTex, sparkTex, glowTex)
             end
             for _, t in ipairs(alive) do
                 local tx, ty, tz = t:getX(), t:getY(), t:getZ()
-                local sx, sy, zoom = toScreen(tx, ty, tz + CHEST + 0.24)
-                local sz = (g.heavy and 48 or 34) * pulse / zoom
-                drawTex(glowTex, sx, sy, sz * 1.15, sz * 0.85, GRIP_COL, 0.48)
-                drawTex(ringTex, sx, sy, sz, sz * 0.5, GRIP_COL, 0.88)
-                -- Draw visible wisps pulling inward toward the collision center (multi-target) or from caster (single).
+                local _, _, zoom = toScreen(tx, ty, tz + CHEST + 0.24)
+                -- Draw wisps pulling inward toward the collision center (multi-target) or from caster (single).
                 local ox, oy = (#alive >= 2) and tx or cx, (#alive >= 2) and ty or cy
                 local dx, dy = (#alive >= 2) and (midX - tx) or (tx - cx), (#alive >= 2) and (midY - ty) or (ty - cy)
                 for k = 1, 4 do

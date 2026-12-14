@@ -1168,6 +1168,18 @@ do -- Force Mastery base skill + level-scaling Heavy Grip AoE
         "heavy grip AoE: slams held targets inward toward each other to collide")
     check(z1.hp < 1.0 and z2.hp < 1.0 and z3.hp < 1.0,
         "heavy grip AoE: colliding targets take impact damage on arrival")
+
+    -- Heavy Grip cast on empty ground (no target) centers on cursor point and stays active.
+    SF.charactersInArea = function() return {} end
+    local emptyTarget, emptyExtra = SF.abilities[PS.GRIP_ID].aim(vet, true, { x = 10, y = 0 })
+    check(emptyTarget == nil and emptyExtra and emptyExtra.aoeX == 10 and emptyExtra.aoeY == 0,
+        "heavy grip AoE: castable on empty ground at cursor point within extended range")
+    local emptyData = { heavy = true, aoeX = 10, aoeY = 0 }
+    SF.abilities[PS.GRIP_ID].server(vet, nil, { x = 10, y = 0 }, emptyData)
+    check(emptyData.aoeTargets and #emptyData.aoeTargets == 0 and emptyData.aoeX == 10,
+        "heavy grip AoE: empty-ground cast starts channel anchored at cursor")
+    check(PS.gripTick(vet, nil, emptyData, 0.2) ~= false,
+        "heavy grip AoE: empty-ground gravity well stays active during channel")
     SF.charactersInArea = prevArea
 end
 
