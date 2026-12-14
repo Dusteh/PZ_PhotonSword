@@ -705,7 +705,7 @@ function PS.gripStop(caster, target, data, why)
                 local function onCollide(z)
                     if not z or z:isDead() then return end
                     SF.knockDown(z, caster)
-                    if z.splatBloodFloor then pcall(z.splatBloodFloor, z, 0.85) end
+                    if z.splatBloodFloor then pcall(z.splatBloodFloor, z) end
                     if SF.isMindless(z) and z.getHealth and z.setHealth then
                         local hp = z:getHealth() or 0
                         if hp <= collideDmg and z.Kill then
