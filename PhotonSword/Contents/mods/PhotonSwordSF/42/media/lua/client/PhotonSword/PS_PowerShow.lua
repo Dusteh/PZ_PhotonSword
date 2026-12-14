@@ -35,6 +35,7 @@ local rings = {}      -- expanding ground/air shockwave rings
 local waves = {}      -- Push lens-ripple cone waves
 local tethers = {}    -- Pull / Drain / Leap streaks (Pull also carries optional 3D world model)
 local grips = {}      -- active channeled Grip visuals
+local implosions = {} -- Heavy Grip collision burst visuals
 local meditates = {}  -- active channeled Meditate visuals
 local rushes = {}     -- active Rush buff visuals
 local rushTrail = {}  -- fading speed trail dots
@@ -209,9 +210,16 @@ function PS.showGripRelease(target, heavy)
     end
 end
 
-function PS.showGripCollide(x, y, z)
+function PS.showGripCollide(x, y, z, radius)
     if not x or not y then return end
-    PS.showRing(x, y, z or 0, 1.35, 320, GRIP_COL, 0.06)
+    local r = math.max(2.2, tonumber(radius) or 2.2)
+    PS.showRing(x, y, z or 0, r, 460, GRIP_COL, 0.08)
+    implosions[#implosions + 1] = {
+        x = x, y = y, z = z or 0,
+        radius = r,
+        fromMs = getTimestampMs(),
+        ms = 520,
+    }
 end
 
 function PS.showMeditate(caster)
@@ -405,7 +413,43 @@ local function drawTethers(now, sparkTex, glowTex)
     end
 end
 
-local function drawGrips(now, ringTex, sparkTex)
+local function drawImplosions(now, ringTex, sparkTex, glowTex)
+    local white = { 0.95, 0.85, 1.0 }
+    for i = #implosions, 1, -1 do
+        local imp = implosions[i]
+        local p = (now - imp.fromMs) / imp.ms
+        if p >= 1 then
+            table.remove(implosions, i)
+        else
+            local sx, sy, zoom = toScreen(imp.x, imp.y, imp.z + CHEST * 0.7)
+            local invZ = 1 / zoom
+            -- Bright central flash at the collision point.
+            local flashA = (1 - p) * (1 - p)
+            local flashSz = (90 + 130 * p) * invZ
+            drawTex(glowTex, sx, sy, flashSz, flashSz, GRIP_COL, 0.95 * flashA)
+            drawTex(sparkTex, sx, sy, flashSz * 0.65, flashSz * 0.65, white, 0.90 * flashA)
+            -- Rapid contracting collapse ring during the first 35%, then expanding shock ring.
+            if p < 0.35 then
+                local cp = p / 0.35
+                local csz = (180 * (1 - cp) + 24) * invZ
+                drawTex(ringTex, sx, sy, csz, csz * 0.55, white, 0.9 * (1 - cp * 0.3))
+            end
+            -- Radial collision sparks flying outward from impact.
+            for k = 1, 8 do
+                local ang = k * 0.7854 + 0.25
+                local dist = (0.3 + imp.radius * 0.75 * p)
+                local px = imp.x + math.cos(ang) * dist
+                local py = imp.y + math.sin(ang) * dist
+                local psx, psy = toScreen(px, py, imp.z + CHEST * (0.7 + 0.3 * math.sin(p * math.pi)))
+                local psz = (28 * (1 - p * 0.6)) * invZ
+                drawTex(sparkTex, psx, psy, psz, psz, k % 2 == 0 and white or GRIP_COL, 0.92 * (1 - p))
+            end
+        end
+    end
+end
+
+local function drawGrips(now, ringTex, sparkTex, glowTex)
+    local darkCore = { 0.12, 0.04, 0.22 }
     for caster, g in pairs(grips) do
         local list = g.targets or (g.target and { g.target }) or {}
         local alive = {}
@@ -423,7 +467,7 @@ local function drawGrips(now, ringTex, sparkTex)
         else
             local pulse = 0.85 + 0.15 * math.sin(now * 0.012)
             local cx, cy = caster:getX(), caster:getY()
-            -- Singularity center for black-hole inward pull wisps on Heavy Grip.
+            -- Singularity center for Heavy Grip gravity well.
             local midX, midY = g.aoeX or 0, g.aoeY or 0
             if #alive >= 2 then
                 midX, midY = 0, 0
@@ -435,34 +479,42 @@ local function drawGrips(now, ringTex, sparkTex)
             if g.heavy and g.aoeRadius then
                 local cz = caster:getZ()
                 local csx, csy, czoom = toScreen(midX, midY, cz + CHEST * 0.6)
-                local coreSz = (18 + 6 * math.sin(now * 0.018)) / czoom
-                drawTex(sparkTex, csx, csy, coreSz, coreSz, GRIP_COL, 0.85)
-                -- Swirling inward streaks pulled from the edge of the gravity well into the center.
-                for k = 1, 6 do
-                    local f = ((now * 0.0028 + k / 6) % 1.0)
-                    local ang = now * 0.004 + k * 1.0472
+                -- Clearly visible pulsing violet/dark singularity core at the collision center.
+                local auraSz = (96 + 24 * math.sin(now * 0.014)) / czoom
+                drawTex(glowTex, csx, csy, auraSz, auraSz, GRIP_COL, 0.78)
+                local coreSz = (44 + 10 * math.sin(now * 0.018)) / czoom
+                drawTex(glowTex, csx, csy, coreSz, coreSz, darkCore, 0.92)
+                -- Repeatedly contracting gravity ring pulling inward toward the core.
+                local rf = ((now * 0.0018) % 1.0)
+                local ringSz = (160 * (1.0 - rf) + 28) / czoom
+                drawTex(ringTex, csx, csy, ringSz, ringSz * 0.55, GRIP_COL, 0.72 * math.sin(rf * math.pi))
+                -- Swirling inward streaks pulled from the perimeter into the center.
+                for k = 1, 8 do
+                    local f = ((now * 0.0024 + k / 8) % 1.0)
+                    local ang = now * 0.0035 + k * 0.7854
                     local r = g.aoeRadius * (1.0 - f)
                     local wx = midX + math.cos(ang) * r
                     local wy = midY + math.sin(ang) * r
-                    local wsx, wsy = toScreen(wx, wy, cz + CHEST * (0.2 + 0.5 * f))
-                    local wsz = (10 * (1.0 - 0.5 * f)) / czoom
-                    drawTex(sparkTex, wsx, wsy, wsz, wsz, GRIP_COL, 0.65 * math.sin(f * math.pi))
+                    local wsx, wsy = toScreen(wx, wy, cz + CHEST * (0.25 + 0.55 * f))
+                    local wsz = (24 * (1.0 - 0.35 * f)) / czoom
+                    drawTex(sparkTex, wsx, wsy, wsz, wsz, GRIP_COL, 0.85 * math.sin(f * math.pi))
                 end
             end
             for _, t in ipairs(alive) do
                 local tx, ty, tz = t:getX(), t:getY(), t:getZ()
                 local sx, sy, zoom = toScreen(tx, ty, tz + CHEST + 0.24)
-                local sz = (g.heavy and 30 or 26) * pulse / zoom
-                drawTex(ringTex, sx, sy, sz, sz * 0.5, GRIP_COL, 0.78)
-                -- Draw wisps pulling inward toward the collision center (multi-target) or from caster (single).
+                local sz = (g.heavy and 48 or 34) * pulse / zoom
+                drawTex(glowTex, sx, sy, sz * 1.15, sz * 0.85, GRIP_COL, 0.48)
+                drawTex(ringTex, sx, sy, sz, sz * 0.5, GRIP_COL, 0.88)
+                -- Draw visible wisps pulling inward toward the collision center (multi-target) or from caster (single).
                 local ox, oy = (#alive >= 2) and tx or cx, (#alive >= 2) and ty or cy
                 local dx, dy = (#alive >= 2) and (midX - tx) or (tx - cx), (#alive >= 2) and (midY - ty) or (ty - cy)
-                for k = 1, 3 do
-                    local f = ((now * 0.0024 + k * 0.333) % 1.0)
+                for k = 1, 4 do
+                    local f = ((now * 0.0022 + k * 0.25) % 1.0)
                     local px, py = ox + dx * f, oy + dy * f
-                    local msx, msy = toScreen(px, py, tz + CHEST + 0.08 * (1 - f))
-                    local msz = 9 / zoom
-                    drawTex(sparkTex, msx, msy, msz, msz, GRIP_COL, 0.55 * math.sin(f * math.pi))
+                    local msx, msy = toScreen(px, py, tz + CHEST + 0.12 * (1 - f))
+                    local msz = 18 / zoom
+                    drawTex(sparkTex, msx, msy, msz, msz, GRIP_COL, 0.78 * math.sin(f * math.pi))
                 end
             end
         end
@@ -644,7 +696,8 @@ if Events and Events.OnPreUIDraw then
         drawRings(now, ringTex)
         drawWaves(now, sparkTex, glowTex, ringTex, lensTex)
         drawTethers(now, sparkTex, glowTex)
-        drawGrips(now, ringTex, sparkTex)
+        drawGrips(now, ringTex, sparkTex, glowTex)
+        drawImplosions(now, ringTex, sparkTex, glowTex)
         drawMeditates(now, ringTex, sparkTex)
         drawRushes(now, glowTex, sparkTex)
         drawStatusIndicators(now, ringTex, sparkTex)

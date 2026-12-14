@@ -630,27 +630,8 @@ function PS.gripTick(caster, target, data, seconds)
     end
 
     local alive = {}
-    local pullStep = heavy and ((4.2 + lvl * 0.45) * (seconds or 0.05)) or 0
-    local ax = data and tonumber(data.aoeX)
-    local ay = data and tonumber(data.aoeY)
-    local az = caster and math.floor(caster:getZ()) or 0
     for _, t in ipairs(list) do
         if grippable(t) and inGrip(caster, t, slack) then
-            if heavy and ax and ay and pullStep > 0 and t.setX and t.setY then
-                local tx, ty = t:getX(), t:getY()
-                local dx, dy = ax - tx, ay - ty
-                local dist = math.sqrt(dx * dx + dy * dy)
-                if dist > 0.25 then
-                    local move = math.min(dist - 0.2, pullStep)
-                    local nx, ny = tx + (dx / dist) * move, ty + (dy / dist) * move
-                    if SF.clearLine(tx, ty, nx, ny, az) then
-                        -- Release frozen anchor, yank inward toward the singularity, and re-pin.
-                        SF.clearStatus(t, "frozen")
-                        pcall(t.setX, t, nx)
-                        pcall(t.setY, t, ny)
-                    end
-                end
-            end
             SF.applyStatus(t, "frozen", 600, caster)
             alive[#alive + 1] = t
         elseif t and t.setVariable then
@@ -671,15 +652,6 @@ function PS.gripTick(caster, target, data, seconds)
             if not SF.isMindless(t) then
                 local share = PS.power("GripNpcDamage") / 100 * (heavy and 2 or 1) * power
                 SF.runEffect(caster, PS.CHOKE_EFFECT, t, { share = share })
-            elseif heavy and t.getHealth and t.setHealth then
-                -- Heavy Grip telekinetic crush scales with Force Mastery level on held zombies.
-                local crush = 0.08 * power * (1 + lvl * 0.15)
-                local hp = t:getHealth() or 0
-                if hp <= crush and t.Kill then
-                    pcall(t.Kill, t, caster)
-                else
-                    pcall(t.setHealth, t, math.max(0.01, hp - crush))
-                end
             end
         end
     end
@@ -702,15 +674,16 @@ function PS.gripStop(caster, target, data, why)
         end
     end
     if heavy and caster and not caster:isDead() and #alive > 0 then
+        local lvl = tonumber(data and data.masteryLevel) or (PS.masteryLevel and PS.masteryLevel(caster) or 0)
         if #alive >= 2 then
-            -- Slam all held targets inward toward their shared center so they collide in a heap.
+            -- Slam all held targets inward toward their shared center in one smooth, violent motion on release.
             local cx, cy = 0, 0
             for _, t in ipairs(alive) do
                 cx, cy = cx + t:getX(), cy + t:getY()
             end
             cx, cy = cx / #alive, cy / #alive
-            local lvl = tonumber(data and data.masteryLevel) or (PS.masteryLevel and PS.masteryLevel(caster) or 0)
-            local collideDmg = 0.14 * power * (1 + lvl * 0.12) * math.min(3, #alive - 1)
+            local maxFly = math.max(throwDist, (tonumber(data and data.aoeRadius) or 0) + 1)
+            local collideDmg = 0.28 * power * (1 + lvl * 0.18) * math.min(3, #alive - 1)
             local impactShown = false
             for _, t in ipairs(alive) do
                 local tx, ty = t:getX(), t:getY()
@@ -719,7 +692,7 @@ function PS.gripStop(caster, target, data, why)
                 local function onCollide(z)
                     if not z or z:isDead() then return end
                     SF.knockDown(z, caster)
-                    if z.splatBloodFloor then pcall(z.splatBloodFloor, z, 0.7) end
+                    if z.splatBloodFloor then pcall(z.splatBloodFloor, z, 0.85) end
                     if SF.isMindless(z) and z.getHealth and z.setHealth then
                         local hp = z:getHealth() or 0
                         if hp <= collideDmg and z.Kill then
@@ -731,13 +704,12 @@ function PS.gripStop(caster, target, data, why)
                     if not impactShown then
                         impactShown = true
                         if PS.playSoundAt then PS.playSoundAt(z, "ZombieThumpGeneric") end
-                        if PS.showGripCollide then PS.showGripCollide(cx, cy, caster:getZ()) end
+                        if PS.showGripCollide then PS.showGripCollide(cx, cy, caster:getZ(), data and data.aoeRadius) end
                     end
                 end
                 if dist > 0.12 then
-                    -- Violent high-speed black-hole slam straight into (cx, cy);
-                    -- apply collision damage inside the done callback so targets fly inward before dying!
-                    if not SF.push(t, tx + dx, ty + dy, math.min(dist, throwDist), 28, onCollide) then
+                    -- High-speed inward slam straight into (cx, cy); collision damage runs on arrival.
+                    if not SF.push(t, tx + dx, ty + dy, math.min(dist, maxFly), 28, onCollide) then
                         onCollide(t)
                     end
                 else
@@ -748,6 +720,15 @@ function PS.gripStop(caster, target, data, why)
         else
             local t = alive[1]
             SF.pushDown(t, caster:getX(), caster:getY(), throwDist, caster)
+            if SF.isMindless(t) and t.getHealth and t.setHealth then
+                local slamDmg = 0.22 * power * (1 + lvl * 0.15)
+                local hp = t:getHealth() or 0
+                if hp <= slamDmg and t.Kill then
+                    pcall(t.Kill, t, caster)
+                else
+                    pcall(t.setHealth, t, math.max(0.01, hp - slamDmg))
+                end
+            end
             if PS.showGripRelease then PS.showGripRelease(t, true) end
         end
     end
