@@ -199,13 +199,13 @@ function PS.showGripRelease(target, heavy)
     if not target then return end
     if target.setVariable then target:setVariable("PSGripped", false) end
     if heavy then
-        PS.showRing(target:getX(), target:getY(), target:getZ(), 2.2, 380, GRIP_COL, 0.05)
+        PS.showRing(target:getX(), target:getY(), target:getZ(), 1.4, 300, GRIP_COL, 0.05)
     end
 end
 
-function PS.showGripAreaRelease(x, y, z, radius)
+function PS.showGripCollide(x, y, z)
     if not x or not y then return end
-    PS.showRing(x, y, z or 0, (tonumber(radius) or 2.0) * 1.35, 440, HEAVY_COL, 0.05)
+    PS.showRing(x, y, z or 0, 1.35, 320, GRIP_COL, 0.06)
 end
 
 function PS.showMeditate(caster)
@@ -415,22 +415,28 @@ local function drawGrips(now, ringTex, sparkTex)
             grips[caster] = nil
         else
             local pulse = 0.85 + 0.15 * math.sin(now * 0.012)
-            local cx, cy, cz = caster:getX(), caster:getY(), caster:getZ()
-            if g.heavy and g.aoeRadius and g.aoeX and g.aoeY then
-                local ax, ay, azoom = toScreen(g.aoeX, g.aoeY, cz + 0.04)
-                local arad = g.aoeRadius * 48 * pulse / azoom
-                drawTex(ringTex, ax, ay, arad * 2, arad, HEAVY_COL, 0.55)
+            local cx, cy = caster:getX(), caster:getY()
+            -- Shared center for inward-converging grip wisps when holding multiple targets.
+            local midX, midY = 0, 0
+            if #alive >= 2 then
+                for _, t in ipairs(alive) do
+                    midX, midY = midX + t:getX(), midY + t:getY()
+                end
+                midX, midY = midX / #alive, midY / #alive
             end
             for _, t in ipairs(alive) do
                 local tx, ty, tz = t:getX(), t:getY(), t:getZ()
                 local sx, sy, zoom = toScreen(tx, ty, tz + CHEST + 0.24)
-                local sz = (g.heavy and 36 or 28) * pulse / zoom
-                drawTex(ringTex, sx, sy, sz, sz * 0.5, GRIP_COL, 0.85)
-                for k = 1, 4 do
-                    local f = ((now * 0.002 + k * 0.25) % 1.0)
-                    local px, py = cx + (tx - cx) * f, cy + (ty - cy) * f
-                    local msx, msy = toScreen(px, py, tz + CHEST + 0.12 * f)
-                    local msz = 10 / zoom
+                local sz = (g.heavy and 30 or 26) * pulse / zoom
+                drawTex(ringTex, sx, sy, sz, sz * 0.5, GRIP_COL, 0.78)
+                -- Draw wisps pulling inward toward the collision center (multi-target) or from caster (single).
+                local ox, oy = (#alive >= 2) and tx or cx, (#alive >= 2) and ty or cy
+                local dx, dy = (#alive >= 2) and (midX - tx) or (tx - cx), (#alive >= 2) and (midY - ty) or (ty - cy)
+                for k = 1, 3 do
+                    local f = ((now * 0.0024 + k * 0.333) % 1.0)
+                    local px, py = ox + dx * f, oy + dy * f
+                    local msx, msy = toScreen(px, py, tz + CHEST + 0.08 * (1 - f))
+                    local msz = 9 / zoom
                     drawTex(sparkTex, msx, msy, msz, msz, GRIP_COL, 0.55 * math.sin(f * math.pi))
                 end
             end

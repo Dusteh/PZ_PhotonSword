@@ -1148,11 +1148,24 @@ do -- Force Mastery base skill + level-scaling Heavy Grip AoE
     check(data.aoeTargets and #data.aoeTargets == 3 and z1.status == "frozen" and z2.status == "frozen" and z3.status == "frozen",
         "heavy grip AoE: freezes all targets within the mastery-scaled radius")
     PS.gripTick(vet, z1, data, 1.0)
+    local hpAfterTick = z1.hp
     check(z1.hp < 1.0 and z2.hp < 1.0 and z3.hp < 1.0,
         "heavy grip AoE: telekinetic crush damages all held zombies each second")
+    local pushOrigins = {}
+    local prevPushDown = SF.pushDown
+    SF.pushDown = function(c, fx, fy, tiles)
+        pushOrigins[c] = { fx = fx, fy = fy, tiles = tiles }
+        return prevPushDown(c, fx, fy, tiles)
+    end
     PS.gripStop(vet, z1, data, "release")
+    SF.pushDown = prevPushDown
     check(z1.down and z2.down and z3.down and z1.status == nil and z2.status == nil and z3.status == nil,
-        "heavy grip AoE: release throws and knocks down all held targets")
+        "heavy grip AoE: release slams and knocks down all held targets")
+    -- z2 is at (3.5, 0.5), center is (3.0, 0.0): pushing from behind z2 (fx > 3.5, fy > 0.5) sends it inward!
+    check(pushOrigins[z2] and pushOrigins[z2].fx > z2.x and pushOrigins[z2].fy > z2.y
+        and pushOrigins[z3] and pushOrigins[z3].fx < z3.x and pushOrigins[z3].fy < z3.y,
+        "heavy grip AoE: slams held targets inward toward each other to collide")
+    check(z1.hp < hpAfterTick, "heavy grip AoE: colliding targets take extra impact damage")
     SF.charactersInArea = prevArea
 end
 

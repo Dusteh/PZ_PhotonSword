@@ -649,22 +649,57 @@ end
 
 function PS.gripStop(caster, target, data, why)
     local list = (data and data.aoeTargets) or (target and { target }) or {}
-    local throwDist = PS.power("GripThrowTiles") * PS.castPower(data)
+    local power = PS.castPower(data)
+    local throwDist = PS.power("GripThrowTiles") * power
+    local heavy = data and data.heavy == true
+    local alive = {}
     for _, t in ipairs(list) do
         if t and t.setVariable then t:setVariable("PSGripped", false) end
         if t and not t:isDead() then
             SF.clearStatus(t, "frozen")
-            if data and data.heavy and caster and not caster:isDead() then
-                SF.pushDown(t, caster:getX(), caster:getY(), throwDist, caster)
-                if PS.showGripRelease then PS.showGripRelease(t, true) end
-            end
+            alive[#alive + 1] = t
         end
     end
-    if data and data.heavy and data.aoeRadius and PS.showGripAreaRelease and caster then
-        PS.showGripAreaRelease(data.aoeX or (target and target:getX()) or caster:getX(),
-            data.aoeY or (target and target:getY()) or caster:getY(), caster:getZ(), data.aoeRadius)
+    if heavy and caster and not caster:isDead() and #alive > 0 then
+        if #alive >= 2 then
+            -- Slam all held targets inward toward their shared center so they collide in a heap.
+            local cx, cy = 0, 0
+            for _, t in ipairs(alive) do
+                cx, cy = cx + t:getX(), cy + t:getY()
+            end
+            cx, cy = cx / #alive, cy / #alive
+            local lvl = tonumber(data and data.masteryLevel) or (PS.masteryLevel and PS.masteryLevel(caster) or 0)
+            local collideDmg = 0.14 * power * (1 + lvl * 0.12) * math.min(3, #alive - 1)
+            for _, t in ipairs(alive) do
+                local tx, ty = t:getX(), t:getY()
+                local dx, dy = tx - cx, ty - cy
+                local dist = math.sqrt(dx * dx + dy * dy)
+                if dist > 0.15 then
+                    -- Push from behind the target along the outward ray so it flies straight inward to (cx, cy).
+                    SF.pushDown(t, tx + dx, ty + dy, math.min(dist, throwDist), caster)
+                else
+                    SF.knockDown(t)
+                end
+                if SF.isMindless(t) and t.getHealth and t.setHealth then
+                    local hp = t:getHealth() or 0
+                    if hp <= collideDmg and t.Kill then
+                        pcall(t.Kill, t, caster)
+                    else
+                        pcall(t.setHealth, t, math.max(0.01, hp - collideDmg))
+                    end
+                end
+                if PS.showGripRelease then PS.showGripRelease(t, false) end
+            end
+            if PS.showGripCollide then
+                PS.showGripCollide(cx, cy, caster:getZ())
+            end
+        else
+            local t = alive[1]
+            SF.pushDown(t, caster:getX(), caster:getY(), throwDist, caster)
+            if PS.showGripRelease then PS.showGripRelease(t, true) end
+        end
     end
-    log("power_grip_released", { why = why, heavy = data and data.heavy == true, targets = #list })
+    log("power_grip_released", { why = why, heavy = heavy, targets = #list })
 end
 
 SF.registerChannel(PS.GRIP_ID, {
