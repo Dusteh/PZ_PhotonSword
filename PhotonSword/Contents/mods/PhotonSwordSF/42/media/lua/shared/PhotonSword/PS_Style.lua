@@ -127,17 +127,17 @@ if SF.registerBisection then
     SF.registerBisection{
         id = PS.STYLE_ID .. "_bisect",
         items = { "PhotonSword.PhotonSword" },
-        chance = 0.35,
+        chance = 0.55,
         crawlChance = 0.65,
         cauterize = true,
-        minDamage = 0.3,
+        minDamage = 0.25,
         glowColor = { 1.0, 0.48, 0.14 },
         moveCuts = {
-            cut1   = { cut = "arm",   chanceMult = 1.2 }, -- diagonal slash: arm sever (ZD) or waist fallback
+            cut1   = { cut = "arm",   chanceMult = 1.4 }, -- diagonal slash: high arm sever chance
             cut2   = { cut = "waist", chanceMult = 1.5 }, -- horizontal sweep: favors waist bisection
-            cut3   = { cut = "arm",   chanceMult = 1.2 }, -- return diagonal slash: arm sever (ZD) or waist fallback
-            cleave = { cut = "waist", chanceMult = 2.0 }, -- heavy wide cleave: high waist bisection chance
-            slam   = { cut = "head",  chanceMult = 1.6 }, -- heavy overhead slam: decapitation (ZD) or waist fallback
+            cut3   = { cut = "arm",   chanceMult = 1.4 }, -- return diagonal slash: high arm sever chance
+            cleave = { cut = "waist", chanceMult = 2.0 }, -- heavy wide cleave: near-guaranteed waist bisection
+            slam   = { cut = "head",  chanceMult = 1.6 }, -- heavy overhead slam: high decapitation chance
             thrust = { cut = "none",  chanceMult = 0.0 }, -- lunging stab: does not bisect
         },
     }
