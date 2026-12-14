@@ -648,6 +648,9 @@ function PS.gripTick(caster, target, data, seconds)
 end
 
 function PS.gripStop(caster, target, data, why)
+    if caster and PS.stopSoundAt then
+        PS.stopSoundAt(caster, data and data.gripSoundId, PS.humSound and PS.humSound("Gritty") or nil)
+    end
     local list = (data and data.aoeTargets) or (target and { target }) or {}
     local power = PS.castPower(data)
     local throwDist = PS.power("GripThrowTiles") * power
@@ -670,28 +673,37 @@ function PS.gripStop(caster, target, data, why)
             cx, cy = cx / #alive, cy / #alive
             local lvl = tonumber(data and data.masteryLevel) or (PS.masteryLevel and PS.masteryLevel(caster) or 0)
             local collideDmg = 0.14 * power * (1 + lvl * 0.12) * math.min(3, #alive - 1)
+            local impactShown = false
             for _, t in ipairs(alive) do
                 local tx, ty = t:getX(), t:getY()
                 local dx, dy = tx - cx, ty - cy
                 local dist = math.sqrt(dx * dx + dy * dy)
-                if dist > 0.15 then
-                    -- Push from behind the target along the outward ray so it flies straight inward to (cx, cy).
-                    SF.pushDown(t, tx + dx, ty + dy, math.min(dist, throwDist), caster)
-                else
-                    SF.knockDown(t)
-                end
-                if SF.isMindless(t) and t.getHealth and t.setHealth then
-                    local hp = t:getHealth() or 0
-                    if hp <= collideDmg and t.Kill then
-                        pcall(t.Kill, t, caster)
-                    else
-                        pcall(t.setHealth, t, math.max(0.01, hp - collideDmg))
+                local function onCollide(z)
+                    if not z or z:isDead() then return end
+                    SF.knockDown(z, caster)
+                    if SF.isMindless(z) and z.getHealth and z.setHealth then
+                        local hp = z:getHealth() or 0
+                        if hp <= collideDmg and z.Kill then
+                            pcall(z.Kill, z, caster)
+                        else
+                            pcall(z.setHealth, z, math.max(0.01, hp - collideDmg))
+                        end
+                    end
+                    if not impactShown then
+                        impactShown = true
+                        if PS.showGripCollide then PS.showGripCollide(cx, cy, caster:getZ()) end
                     end
                 end
+                if dist > 0.15 then
+                    -- Push from behind the target along the outward ray so it flies straight inward to (cx, cy);
+                    -- apply collision damage inside the done callback so targets fly inward before dying!
+                    if not SF.push(t, tx + dx, ty + dy, math.min(dist, throwDist), nil, onCollide) then
+                        onCollide(t)
+                    end
+                else
+                    onCollide(t)
+                end
                 if PS.showGripRelease then PS.showGripRelease(t, false) end
-            end
-            if PS.showGripCollide then
-                PS.showGripCollide(cx, cy, caster:getZ())
             end
         else
             local t = alive[1]
@@ -760,10 +772,13 @@ registerPower{
             if t and t.setVariable then t:setVariable("PSGripped", true) end
         end
         if caster and caster:isLocalPlayer() then SF.followChannel(caster, PS.GRIP_ID, target, data) end
+        local soundName = PS.humSound and PS.humSound("Gritty") or nil
+        local soundId = (caster and soundName) and PS.playSoundAt(caster, soundName) or nil
+        if data then data.gripSoundId = soundId end
         if caster and target and PS.showGrip then
-            PS.showGrip(caster, target, data.heavy == true, data.aoeTargets, data.aoeX, data.aoeY, data.aoeRadius)
+            PS.showGrip(caster, target, data.heavy == true, data.aoeTargets, data.aoeX, data.aoeY, data.aoeRadius,
+                soundId, soundName)
         end
-        if caster then PS.playSoundAt(caster, PS.humSound("Gritty")) end
     end,
 }
 

@@ -178,8 +178,12 @@ function PS.showThrow(caster, weapon, ex, ey)
     }
 end
 
-function PS.showGrip(caster, target, heavy, aoeTargets, aoeX, aoeY, aoeRadius)
+function PS.showGrip(caster, target, heavy, aoeTargets, aoeX, aoeY, aoeRadius, soundId, soundName)
     if not caster or not target then return end
+    local prev = grips[caster]
+    if prev and PS.stopSoundAt then
+        PS.stopSoundAt(caster, prev.soundId, prev.soundName)
+    end
     local list = (type(aoeTargets) == "table" and #aoeTargets > 0) and aoeTargets or { target }
     for _, t in ipairs(list) do
         if t and t.setVariable then t:setVariable("PSGripped", true) end
@@ -191,6 +195,8 @@ function PS.showGrip(caster, target, heavy, aoeTargets, aoeX, aoeY, aoeRadius)
         aoeX = tonumber(aoeX) or target:getX(),
         aoeY = tonumber(aoeY) or target:getY(),
         aoeRadius = tonumber(aoeRadius),
+        soundId = soundId,
+        soundName = soundName,
         fromMs = getTimestampMs(),
     }
 end
@@ -409,6 +415,7 @@ local function drawGrips(now, ringTex, sparkTex)
         local active = caster and not caster:isDead() and #alive > 0
             and SF.isChanneling and SF.isChanneling(caster, PS.GRIP_ID)
         if not active then
+            if PS.stopSoundAt then PS.stopSoundAt(caster, g.soundId, g.soundName) end
             for _, t in ipairs(list) do
                 if t and t.setVariable then t:setVariable("PSGripped", false) end
             end

@@ -289,6 +289,17 @@ function PS.playSoundAt(character, sound)
     return emitter and emitter:playSound(sound)
 end
 
+function PS.stopSoundAt(character, soundId, soundName)
+    if not character then return end
+    local own = character.getEmitter and character:getEmitter()
+    if not own then return end
+    if soundId and own.stopSound then
+        pcall(own.stopSound, own, soundId)
+    elseif soundName and own.stopSoundByName then
+        pcall(own.stopSoundByName, own, soundName)
+    end
+end
+
 -- Parries: when a character last blocked a photon sword's strike, so its parry plays while it's
 -- fresh. A player's guard is noted on each client that shows the block (PS_DeflectShow.lua) and
 -- read by the stance (PS_Stance.lua); an NPC's where its block is decided (PS.playNpcParry, PS_Deflect.lua).
