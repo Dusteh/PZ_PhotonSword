@@ -609,9 +609,48 @@ SF.registerEffect(PS.CHOKE_EFFECT, {
 function PS.gripTick(caster, target, data, seconds)
     local list = (data and data.aoeTargets) or (target and { target }) or {}
     local slack = data and data.aoeRadius or 0
+    local heavy = data and data.heavy == true
+    local lvl = tonumber(data and data.masteryLevel) or (PS.masteryLevel and PS.masteryLevel(caster) or 0)
+    -- On Heavy Grip, also pull in any new grippable targets that wander into the singularity radius.
+    if heavy and data and data.aoeRadius and data.aoeX and data.aoeY then
+        local maxT = PS.gripHeavyMaxTargets and PS.gripHeavyMaxTargets(caster) or 6
+        if #list < maxT then
+            local seen = {}
+            for _, t in ipairs(list) do seen[t] = true end
+            local extras = PS.gripTargetsInArea(caster, data.aoeX, data.aoeY, caster:getZ(), data.aoeRadius, maxT, nil)
+            for _, e in ipairs(extras) do
+                if #list >= maxT then break end
+                if not seen[e] and inGrip(caster, e, slack) then
+                    seen[e] = true
+                    list[#list + 1] = e
+                    if e.setVariable then e:setVariable("PSGripped", true) end
+                end
+            end
+        end
+    end
+
     local alive = {}
+    local pullStep = heavy and ((4.2 + lvl * 0.45) * (seconds or 0.05)) or 0
+    local ax = data and tonumber(data.aoeX)
+    local ay = data and tonumber(data.aoeY)
+    local az = caster and math.floor(caster:getZ()) or 0
     for _, t in ipairs(list) do
         if grippable(t) and inGrip(caster, t, slack) then
+            if heavy and ax and ay and pullStep > 0 and t.setX and t.setY then
+                local tx, ty = t:getX(), t:getY()
+                local dx, dy = ax - tx, ay - ty
+                local dist = math.sqrt(dx * dx + dy * dy)
+                if dist > 0.25 then
+                    local move = math.min(dist - 0.2, pullStep)
+                    local nx, ny = tx + (dx / dist) * move, ty + (dy / dist) * move
+                    if SF.clearLine(tx, ty, nx, ny, az) then
+                        -- Release frozen anchor, yank inward toward the singularity, and re-pin.
+                        SF.clearStatus(t, "frozen")
+                        pcall(t.setX, t, nx)
+                        pcall(t.setY, t, ny)
+                    end
+                end
+            end
             SF.applyStatus(t, "frozen", 600, caster)
             alive[#alive + 1] = t
         elseif t and t.setVariable then
@@ -628,12 +667,11 @@ function PS.gripTick(caster, target, data, seconds)
     if data.choke >= 1 then
         data.choke = data.choke - 1
         local power = PS.castPower(data)
-        local lvl = tonumber(data.masteryLevel) or (PS.masteryLevel and PS.masteryLevel(caster) or 0)
         for _, t in ipairs(alive) do
             if not SF.isMindless(t) then
-                local share = PS.power("GripNpcDamage") / 100 * (data.heavy and 2 or 1) * power
+                local share = PS.power("GripNpcDamage") / 100 * (heavy and 2 or 1) * power
                 SF.runEffect(caster, PS.CHOKE_EFFECT, t, { share = share })
-            elseif data.heavy and t.getHealth and t.setHealth then
+            elseif heavy and t.getHealth and t.setHealth then
                 -- Heavy Grip telekinetic crush scales with Force Mastery level on held zombies.
                 local crush = 0.08 * power * (1 + lvl * 0.15)
                 local hp = t:getHealth() or 0
@@ -681,6 +719,7 @@ function PS.gripStop(caster, target, data, why)
                 local function onCollide(z)
                     if not z or z:isDead() then return end
                     SF.knockDown(z, caster)
+                    if z.splatBloodFloor then pcall(z.splatBloodFloor, z, 0.7) end
                     if SF.isMindless(z) and z.getHealth and z.setHealth then
                         local hp = z:getHealth() or 0
                         if hp <= collideDmg and z.Kill then
@@ -691,13 +730,14 @@ function PS.gripStop(caster, target, data, why)
                     end
                     if not impactShown then
                         impactShown = true
+                        if PS.playSoundAt then PS.playSoundAt(z, "ZombieThumpGeneric") end
                         if PS.showGripCollide then PS.showGripCollide(cx, cy, caster:getZ()) end
                     end
                 end
-                if dist > 0.15 then
-                    -- Push from behind the target along the outward ray so it flies straight inward to (cx, cy);
+                if dist > 0.12 then
+                    -- Violent high-speed black-hole slam straight into (cx, cy);
                     -- apply collision damage inside the done callback so targets fly inward before dying!
-                    if not SF.push(t, tx + dx, ty + dy, math.min(dist, throwDist), nil, onCollide) then
+                    if not SF.push(t, tx + dx, ty + dy, math.min(dist, throwDist), 28, onCollide) then
                         onCollide(t)
                     end
                 else

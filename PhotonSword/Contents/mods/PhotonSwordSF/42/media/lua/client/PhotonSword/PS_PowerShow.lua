@@ -423,13 +423,31 @@ local function drawGrips(now, ringTex, sparkTex)
         else
             local pulse = 0.85 + 0.15 * math.sin(now * 0.012)
             local cx, cy = caster:getX(), caster:getY()
-            -- Shared center for inward-converging grip wisps when holding multiple targets.
-            local midX, midY = 0, 0
+            -- Singularity center for black-hole inward pull wisps on Heavy Grip.
+            local midX, midY = g.aoeX or 0, g.aoeY or 0
             if #alive >= 2 then
+                midX, midY = 0, 0
                 for _, t in ipairs(alive) do
                     midX, midY = midX + t:getX(), midY + t:getY()
                 end
                 midX, midY = midX / #alive, midY / #alive
+            end
+            if g.heavy and g.aoeRadius then
+                local cz = caster:getZ()
+                local csx, csy, czoom = toScreen(midX, midY, cz + CHEST * 0.6)
+                local coreSz = (18 + 6 * math.sin(now * 0.018)) / czoom
+                drawTex(sparkTex, csx, csy, coreSz, coreSz, GRIP_COL, 0.85)
+                -- Swirling inward streaks pulled from the edge of the gravity well into the center.
+                for k = 1, 6 do
+                    local f = ((now * 0.0028 + k / 6) % 1.0)
+                    local ang = now * 0.004 + k * 1.0472
+                    local r = g.aoeRadius * (1.0 - f)
+                    local wx = midX + math.cos(ang) * r
+                    local wy = midY + math.sin(ang) * r
+                    local wsx, wsy = toScreen(wx, wy, cz + CHEST * (0.2 + 0.5 * f))
+                    local wsz = (10 * (1.0 - 0.5 * f)) / czoom
+                    drawTex(sparkTex, wsx, wsy, wsz, wsz, GRIP_COL, 0.65 * math.sin(f * math.pi))
+                end
             end
             for _, t in ipairs(alive) do
                 local tx, ty, tz = t:getX(), t:getY(), t:getZ()
