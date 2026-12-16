@@ -244,7 +244,7 @@ function PS.pushServer(caster, data)
         end
     end
     local list = SF.charactersInArea(cx, cy, caster:getZ(), shape.range,
-        { except = caster, players = false, cone = { ux, uy, shape.degrees } })
+        { except = caster, players = false, floors = SF.MAX_FLOOR_REACH or 3, cone = { ux, uy, shape.degrees } })
     for _, c in ipairs(list) do
         local d = math.sqrt((c:getX() - cx) ^ 2 + (c:getY() - cy) ^ 2)
         if heavy then
@@ -316,8 +316,8 @@ function PS.pullServer(caster, target, data)
     local range = PS.power("PullRange")
     if target and target ~= caster then
         if not pullable(target) then return false end
-        local tx, ty = target:getX(), target:getY()
-        if (tx - cx) ^ 2 + (ty - cy) ^ 2 > range * range or not SF.clearLine(cx, cy, tx, ty, z) then return false end
+        local tx, ty, tz = target:getX(), target:getY(), math.floor(target:getZ())
+        if (tx - cx) ^ 2 + (ty - cy) ^ 2 > range * range or not SF.clearLine(cx, cy, tx, ty, z, tz) then return false end
         local chance = PS.pullChance(caster, data.heavy == true)
         local roll = ZombRand(100)
         if roll >= chance then
@@ -518,19 +518,20 @@ local function grippable(character)
     return character ~= nil and not character:isDead() and not SF.isRealPlayer(character)
 end
 
-local function inGripPoint(caster, px, py, extraSlack)
+local function inGripPoint(caster, px, py, extraSlack, pz)
     if not caster or not tonumber(px) or not tonumber(py) then return false end
     local reach = PS.mastery and PS.mastery(caster, "reach") or 1
     local range = PS.power("GripRange") * reach + 1 + (tonumber(extraSlack) or 0)
     local dx, dy = px - caster:getX(), py - caster:getY()
     return dx * dx + dy * dy <= range * range
-        and SF.clearLine(caster:getX(), caster:getY(), px, py, math.floor(caster:getZ()))
+        and SF.clearLine(caster:getX(), caster:getY(), px, py, math.floor(caster:getZ()), pz)
 end
 
 local function inGrip(caster, target, extraSlack)
     if not caster or not target then return false end
-    return math.floor(target:getZ()) == math.floor(caster:getZ())
-        and inGripPoint(caster, target:getX(), target:getY(), extraSlack)
+    local tz, cz = math.floor(target:getZ()), math.floor(caster:getZ())
+    return math.abs(tz - cz) <= (SF.MAX_FLOOR_REACH or 3)
+        and inGripPoint(caster, target:getX(), target:getY(), extraSlack, tz)
 end
 PS.inGrip = inGrip
 
@@ -571,8 +572,8 @@ local function findGripTarget(character, point)
         if grippable(cur) and inGrip(character, cur) then return cur end
     end
     if point and tonumber(point.x) and tonumber(point.y) then
-        local near = SF.charactersInArea(point.x, point.y, character:getZ(), 2.5,
-            { except = character, players = false, wants = grippable, sight = false })
+        local near = SF.charactersInArea(point.x, point.y, tonumber(point.z) or character:getZ(), 2.5,
+            { except = character, players = false, floors = SF.MAX_FLOOR_REACH or 3, wants = grippable, sight = false })
         for _, c in ipairs(near) do
             if inGrip(character, c) then return c end
         end
@@ -580,7 +581,7 @@ local function findGripTarget(character, point)
     local dir = character.getForwardDirection and character:getForwardDirection()
     if dir then
         local cone = SF.charactersInArea(character:getX(), character:getY(), character:getZ(), PS.power("GripRange"),
-            { except = character, players = false, wants = grippable,
+            { except = character, players = false, floors = SF.MAX_FLOOR_REACH or 3, wants = grippable,
                 cone = { dir:getX(), dir:getY(), 65 } })
         for _, c in ipairs(cone) do
             if inGrip(character, c) then return c end
