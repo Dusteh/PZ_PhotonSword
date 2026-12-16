@@ -279,7 +279,8 @@ function PS.glideTick(now)
             local k = math.min(1, (elapsed - g.takeoffMs) / g.airMs)
             local nx = g.fromX + (g.toX - g.fromX) * k
             local ny = g.fromY + (g.toY - g.fromY) * k
-            if g.toZ ~= g.fromZ and caster.setFallTime then
+            local elevated = g.fromZ > 0 or g.toZ ~= g.fromZ
+            if elevated and caster.setFallTime then
                 pcall(caster.setFallTime, caster, 0)
             end
             -- When leaping up, step onto toZ as soon as the arc reaches the upper floor so the caster
@@ -292,15 +293,19 @@ function PS.glideTick(now)
                     g.atDestZ = true
                 end
             end
-            if k >= 1 and not g.atDestZ and caster.teleportTo then
+            if k >= 1 and (not g.atDestZ or g.fromZ > 0) and caster.teleportTo then
                 caster:teleportTo(g.toX, g.toY, g.toZ)
                 g.atDestZ = true
             else
                 caster:setX(nx)
                 caster:setY(ny)
+                -- Keep elevated same-floor glides from dropping under PZ gravity while crossing roof gaps.
+                if g.fromZ > 0 and g.toZ == g.fromZ and caster.setZ then
+                    pcall(caster.setZ, caster, g.toZ)
+                end
             end
             if k >= 1 then
-                if g.toZ ~= g.fromZ and caster.setFallTime then pcall(caster.setFallTime, caster, 0) end
+                if elevated and caster.setFallTime then pcall(caster.setFallTime, caster, 0) end
                 glides[caster] = nil
             end
         end
@@ -347,7 +352,7 @@ PS.registerPower{
         local dx, dy = tx - cx, ty - cy
         local l = math.sqrt(dx * dx + dy * dy)
         if l > range then tx, ty = cx + dx / l * range, cy + dy / l * range end
-        local lx, ly = SF.reachPoint(cx, cy, tx, ty, cz, { hop = true })
+        local lx, ly = SF.reachPoint(cx, cy, tx, ty, cz, { hop = true, gap = true })
         if not lx or (lx - cx) ^ 2 + (ly - cy) ^ 2 < 0.5 then
             return false, "UI_PS_Power_Leap_Nowhere"
         end
@@ -365,7 +370,7 @@ PS.registerPower{
                 return false
             end
         else
-            local rx, ry = SF.reachPoint(caster:getX(), caster:getY(), lx, ly, cz, { hop = true })
+            local rx, ry = SF.reachPoint(caster:getX(), caster:getY(), lx, ly, cz, { hop = true, gap = true })
             if not rx or (rx - lx) ^ 2 + (ry - ly) ^ 2 > 0.5 then return false end
         end
         data.fz = cz

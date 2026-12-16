@@ -423,6 +423,21 @@ do
     PS.glideTick(PS.LEAP_MS * 2)
     check(tpX == 13 and tpY == 10 and tpZ == 1 and fallZero == true,
         "cross-floor Heavy Leap teleports cleanly to target Z and resets fall time")
+    -- Elevated same-floor glide across a roof gap keeps Z held and resets fall time.
+    local roofGapMe = Char(13, 10)
+    roofGapMe.z = 2
+    local heldZ, gapFallZero, gapTpZ
+    function roofGapMe:getZ() return self.z end
+    function roofGapMe:setX(v) self.x = v end
+    function roofGapMe:setY(v) self.y = v end
+    function roofGapMe:setZ(v) heldZ = v; self.z = v end
+    function roofGapMe:setFallTime(v) gapFallZero = (v == 0) end
+    function roofGapMe:teleportTo(x, y, z) self.x, self.y, self.z = x, y, z; gapTpZ = z end
+    PS.leapGlide(roofGapMe, 18, 10, 2)
+    PS.glideTick(PS.LEAP_TAKEOFF_MS + PS.LEAP_AIR_MS / 2)
+    check(heldZ == 2 and gapFallZero == true, "elevated Leap glide holds Z and resets fall time over roof gaps")
+    PS.glideTick(PS.LEAP_MS * 2)
+    check(gapTpZ == 2 and math.abs(roofGapMe.x - 18) < 1e-6, "elevated Leap glide lands cleanly on far roof at Z=2")
     me.x, me.y, me.z = 10, 10, 0
     me.teleportTo, me.setFallTime = nil, nil
     getCell, SF.floorBlocks, SF.edgeBlocks = origCell, origFloorBlocks, origEdgeBlocks
