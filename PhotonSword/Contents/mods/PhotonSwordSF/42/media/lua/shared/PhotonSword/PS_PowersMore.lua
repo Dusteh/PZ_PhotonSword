@@ -197,7 +197,7 @@ local function validCrossFloorLanding(cx, cy, cz, lx, ly, lz, range)
     end
 end
 
--- Heavy Leap targeting when the cursor is over an upper balcony/roof (cz + 1..2).
+-- Heavy Leap targeting when the cursor is over an upper balcony/roof (cz + 1..maxDelta).
 -- Checked before same-floor reachPoint because clicking a roof in isometric view projects to a ground tile
 -- inside the building, where reachPoint would otherwise stop short at the exterior wall on cz.
 local function upperFloorAim(character, cx, cy, cz, range)
@@ -206,7 +206,7 @@ local function upperFloorAim(character, cx, cy, cz, range)
     local cell = getCell and getCell()
     if not (cell and cell.getGridSquare and SF.floorBlocks) then return nil end
     local mx, my = getMouseXScaled(), getMouseYScaled()
-    local maxDelta = math.min(2, SF.MAX_FLOOR_REACH or 3)
+    local maxDelta = SF.MAX_FLOOR_REACH or 3
     for delta = maxDelta, 1, -1 do
         local fz = cz + delta
         local ok, ux, uy = pcall(ISCoordConversion.ToWorld, mx, my, fz)
@@ -218,6 +218,40 @@ local function upperFloorAim(character, cx, cy, cz, range)
                 if l > range then ux, uy = cx + dx / l * range, cy + dy / l * range end
                 if validCrossFloorLanding(cx, cy, cz, ux, uy, fz, range) then
                     return ux, uy, fz
+                end
+            end
+        end
+    end
+    return nil
+end
+
+-- Heavy Leap targeting when standing on an upper floor (cz > 0) and aiming out over open air at a lower floor
+-- (cz - 1..cz - maxDelta). Bypasses SF.clearLine's rejection of empty air squares outside roof edges.
+local function lowerFloorAim(character, cx, cy, cz, range)
+    if cz <= 0 then return nil end
+    if not (ISCoordConversion and getMouseXScaled and getMouseYScaled) then return nil end
+    if character.getJoypadBind and character:getJoypadBind() ~= -1 then return nil end
+    local cell = getCell and getCell()
+    if not (cell and cell.getGridSquare and SF.floorBlocks) then return nil end
+    local mx, my = getMouseXScaled(), getMouseYScaled()
+    local okCur, curX, curY = pcall(ISCoordConversion.ToWorld, mx, my, cz)
+    if okCur and curX and curY then
+        local curSq = cell:getGridSquare(math.floor(curX), math.floor(curY), cz)
+        if SF.floorBlocks(curSq) then return nil end
+    end
+    local maxDelta = SF.MAX_FLOOR_REACH or 3
+    for delta = 1, maxDelta do
+        local fz = cz - delta
+        if fz < 0 then break end
+        local ok, lx, ly = pcall(ISCoordConversion.ToWorld, mx, my, fz)
+        if ok and lx and ly then
+            local rawSq = cell:getGridSquare(math.floor(lx), math.floor(ly), fz)
+            if rawSq and (fz == 0 or SF.floorBlocks(rawSq)) then
+                local dx, dy = lx - cx, ly - cy
+                local l = math.sqrt(dx * dx + dy * dy)
+                if l > range then lx, ly = cx + dx / l * range, cy + dy / l * range end
+                if validCrossFloorLanding(cx, cy, cz, lx, ly, fz, range) then
+                    return lx, ly, fz
                 end
             end
         end
@@ -284,7 +318,7 @@ PS.registerPower{
         local tz = tonumber(point.z) and math.floor(tonumber(point.z)) or cz
         local range = PS.leapRange(heavy)
         -- Only Heavy Leap can cross between floors (up onto a balcony/roof or down to a lower floor).
-        if heavy and tz ~= cz then
+        if heavy and point.target and tz ~= cz then
             local dx, dy = tx - cx, ty - cy
             local l = math.sqrt(dx * dx + dy * dy)
             if l > range then tx, ty = cx + dx / l * range, cy + dy / l * range end
@@ -296,6 +330,19 @@ PS.registerPower{
         if heavy then
             local ux, uy, uz = upperFloorAim(character, cx, cy, cz, range)
             if ux then return nil, { x = ux, y = uy, z = uz } end
+        end
+        if heavy and tz ~= cz then
+            local dx, dy = tx - cx, ty - cy
+            local l = math.sqrt(dx * dx + dy * dy)
+            if l > range then tx, ty = cx + dx / l * range, cy + dy / l * range end
+            if validCrossFloorLanding(cx, cy, cz, tx, ty, tz, range) then
+                return nil, { x = tx, y = ty, z = tz }
+            end
+            return false, "UI_PS_Power_Leap_Nowhere"
+        end
+        if heavy then
+            local lx, ly, lz = lowerFloorAim(character, cx, cy, cz, range)
+            if lx then return nil, { x = lx, y = ly, z = lz } end
         end
         local dx, dy = tx - cx, ty - cy
         local l = math.sqrt(dx * dx + dy * dy)

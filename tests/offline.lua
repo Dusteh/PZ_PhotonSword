@@ -365,6 +365,57 @@ do
         "Heavy Leap down off a roof onto open street succeeds")
     check(leap.server(roofMe, nil, nil, { x = 14, y = 10, z = 0, heavy = true }) == false,
         "Heavy Leap down through a solid roof directly below is refused")
+    -- Multi-floor (up to 3 floors) up and down targeting via cursor projection over open air.
+    getCell = function()
+        return {
+            getGridSquare = function(_, x, y, z)
+                if z == 0 then return makeSq(x, y, 0, true) end
+                if z == 1 and x >= 11 then return makeSq(x, y, 1, true) end
+                if (z == 2 or z == 3) and x >= 12 then return makeSq(x, y, z, true) end
+                return nil
+            end,
+        }
+    end
+    -- 3-floor upward Heavy Leap: street (10, 10, 0) -> roof (13, 10, 3).
+    ISCoordConversion = { ToWorld = function(_, _, z) if z == 3 then return 13, 10 end return 10, 10 end }
+    local _, up3 = leap.aim(me, true, { x = 11.5, y = 10, z = 0 })
+    check(up3 and up3.z == 3 and math.abs(up3.x - 13) < 1e-6,
+        "Heavy Leap aims up 3 floors onto a high roof")
+    check(leap.server(me, nil, nil, { x = 13, y = 10, z = 3, heavy = true }) ~= false,
+        "server accepts 3-floor upward Heavy Leap")
+    -- 3-floor downward Heavy Leap: roof (13, 10, 3) -> street (9, 10, 0) when point.z stayed at 3 over open air.
+    local highRoofMe = Char(13, 10)
+    function highRoofMe:getZ() return 3 end
+    ISCoordConversion = {
+        ToWorld = function(_, _, z)
+            if z == 3 then return 8, 10 end -- open air off roof edge
+            if z == 2 or z == 1 then return 8.5, 10 end -- open air
+            if z == 0 then return 9, 10 end -- snowy street below
+            return 13, 10
+        end,
+    }
+    local _, down3 = leap.aim(highRoofMe, true, { x = 8, y = 10, z = 3 })
+    check(down3 and down3.z == 0 and math.abs(down3.x - 9) < 1e-6,
+        "Heavy Leap aims down 3 floors over open air onto the street below")
+    check(leap.server(highRoofMe, nil, nil, { x = 9, y = 10, z = 0, heavy = true }) ~= false,
+        "server accepts 3-floor downward Heavy Leap")
+    -- Cursor on a lower balcony (z=1 at x=11) picks the balcony instead of dropping past it to z=0.
+    ISCoordConversion = {
+        ToWorld = function(_, _, z)
+            if z == 3 or z == 2 then return 11, 10 end -- open air above balcony
+            if z == 1 then return 11, 10 end -- balcony at z=1
+            if z == 0 then return 10, 10 end
+            return 13, 10
+        end,
+    }
+    local _, downBalcony = leap.aim(highRoofMe, true, { x = 11, y = 10, z = 3 })
+    check(downBalcony and downBalcony.z == 1 and math.abs(downBalcony.x - 11) < 1e-6,
+        "Heavy Leap down picks an intermediate balcony (z=1) before ground (z=0)")
+    -- Cursor on the current roof (z=3 at x=15) stays on z=3 and does not snap down.
+    ISCoordConversion = { ToWorld = function(_, _, z) return 15, 10 end }
+    local _, sameRoof = leap.aim(highRoofMe, true, { x = 15, y = 10, z = 3 })
+    check(sameRoof and sameRoof.z == 3,
+        "Heavy Leap stays on the current roof when cursor is over solid floor at cz")
     local tpX, tpY, tpZ, fallZero
     function me:teleportTo(x, y, z) tpX, tpY, tpZ = x, y, z; self.x, self.y, self.z = x, y, z end
     function me:setFallTime(v) fallZero = (v == 0) end

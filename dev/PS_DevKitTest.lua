@@ -1251,6 +1251,46 @@ powerTest("leap carries you 3 tiles ahead (and back after)", function(t)
         string.format("you didn't land there (%.1f tiles off)", math.sqrt((p:getX() - tx) ^ 2 + (p:getY() - ty) ^ 2)))
 end)
 
+powerTest("heavy leap crosses floors up onto a roof and back down", function(t)
+    ready(t, true, "LeapCooldown")
+    local p = t.player
+    local cell = getCell()
+    local x0, y0, z0 = p:getX(), p:getY(), math.floor(p:getZ())
+    local maxRange = math.floor(PS.leapRange(true))
+    local maxDelta = SFP.MAX_FLOOR_REACH or 3
+    local rx, ry, rz
+    for delta = maxDelta, 1, -1 do
+        local fz = z0 + delta
+        if not SFP.floorBlocks(cell:getGridSquare(math.floor(x0), math.floor(y0), fz)) then
+            for dx = -maxRange, maxRange do
+                for dy = -maxRange, maxRange do
+                    if dx * dx + dy * dy >= 4 and dx * dx + dy * dy <= maxRange * maxRange then
+                        local sq = cell:getGridSquare(math.floor(x0) + dx, math.floor(y0) + dy, fz)
+                        if sq and sq:isFree(true) and SFP.floorBlocks(sq) then
+                            rx, ry, rz = sq:getX() + 0.5, sq:getY() + 0.5, fz
+                            break
+                        end
+                    end
+                end
+                if rx then break end
+            end
+        end
+        if rx then break end
+    end
+    if not rx then t.skip("stand outside near a building with a reachable upper floor or roof") end
+    t.cleanup(function() p:teleportTo(x0, y0, z0) end)
+    t.stub(SFP, "abilityAimPoint", function() return { x = rx, y = ry, z = rz, aimed = true } end)
+    local ok, why = SFP.useAbility(p, PS.LEAP_ID)
+    t.need(ok, "Heavy Leap up refused (" .. tostring(why) .. ")")
+    t.ok(t.waitFor(function() return math.floor(p:getZ()) == rz end, 2000),
+        string.format("didn't reach floor %d (at z=%d)", rz, math.floor(p:getZ())))
+    t.stub(SFP, "abilityAimPoint", function() return { x = x0, y = y0, z = z0, aimed = true } end)
+    ok, why = SFP.useAbility(p, PS.LEAP_ID)
+    t.need(ok, "Heavy Leap down refused (" .. tostring(why) .. ")")
+    t.ok(t.waitFor(function() return math.floor(p:getZ()) == z0 end, 2000),
+        string.format("didn't return to floor %d (at z=%d)", z0, math.floor(p:getZ())))
+end)
+
 powerTest("rush runs as a channel and stops when used again", function(t)
     ready(t, false, "RushCooldown")
     local p = t.player
