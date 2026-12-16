@@ -315,20 +315,30 @@ me.x = 10
 do
     local origCell = getCell
     local origFloorBlocks = SF.floorBlocks
+    local origEdgeBlocks = SF.edgeBlocks
+    local origCoord = ISCoordConversion
+    local origMX, origMY = getMouseXScaled, getMouseYScaled
+    local function makeSq(x, y, z, solid)
+        return {
+            getX = function() return x end,
+            getY = function() return y end,
+            getZ = function() return z end,
+            isFree = function() return true end,
+            TreatAsSolidFloor = function() return solid end,
+        }
+    end
+    -- Ground floor (z=0) everywhere; flat roof on z=1 for x >= 12 (open sky for x < 12).
     getCell = function()
         return {
             getGridSquare = function(_, x, y, z)
-                return {
-                    getX = function() return x end,
-                    getY = function() return y end,
-                    getZ = function() return z end,
-                    isFree = function() return true end,
-                    TreatAsSolidFloor = function() return true end,
-                }
+                if z == 0 then return makeSq(x, y, 0, true) end
+                if z == 1 and x >= 12 then return makeSq(x, y, 1, true) end
+                return nil
             end,
         }
     end
     SF.floorBlocks = function(sq) return sq and sq.TreatAsSolidFloor and sq:TreatAsSolidFloor() or false end
+    SF.edgeBlocks = function() return false end
     local _, normalData = leap.aim(me, false, { x = 13, y = 10, z = 1 })
     check(normalData and normalData.z == 0, "normal Leap stays on caster's own floor even if point.z differs")
     check(leap.server(me, nil, nil, { x = 13, y = 10, z = 1, heavy = false }) == false,
@@ -337,6 +347,24 @@ do
     check(heavyData and heavyData.z == 1, "Heavy Leap aims across floors to a free solid floor")
     check(leap.server(me, nil, nil, { x = 13, y = 10, z = 1, heavy = true }) ~= false,
         "server accepts Heavy Leap across floors")
+    -- Isometric roof click: point.z is 0 (ground projection inside building), cursor at z=1 hits roof (13, 10, 1).
+    ISCoordConversion = { ToWorld = function(_, _, z) if z == 1 then return 13, 10 end return 10, 10 end }
+    getMouseXScaled, getMouseYScaled = function() return 100 end, function() return 100 end
+    local _, roofData = leap.aim(me, true, { x = 11.5, y = 10, z = 0 })
+    check(roofData and roofData.z == 1 and math.abs(roofData.x - 13) < 1e-6,
+        "Heavy Leap picks visible roof under cursor even when ground reachPoint would move >= 0.5 tiles")
+    -- Standing indoors under a solid ceiling (x = 12 has roof at z = 1): cannot leap up through ceiling.
+    me.x = 12
+    check(leap.server(me, nil, nil, { x = 14, y = 10, z = 1, heavy = true }) == false,
+        "Heavy Leap refuses to jump up through a solid ceiling directly above the caster")
+    me.x = 10
+    -- Standing on the roof (z = 1): can Heavy Leap down to open street (10, 10, 0), not through solid roof (14, 10, 0).
+    local roofMe = Char(13, 10)
+    function roofMe:getZ() return 1 end
+    check(leap.server(roofMe, nil, nil, { x = 10, y = 10, z = 0, heavy = true }) ~= false,
+        "Heavy Leap down off a roof onto open street succeeds")
+    check(leap.server(roofMe, nil, nil, { x = 14, y = 10, z = 0, heavy = true }) == false,
+        "Heavy Leap down through a solid roof directly below is refused")
     local tpX, tpY, tpZ, fallZero
     function me:teleportTo(x, y, z) tpX, tpY, tpZ = x, y, z; self.x, self.y, self.z = x, y, z end
     function me:setFallTime(v) fallZero = (v == 0) end
@@ -346,7 +374,8 @@ do
         "cross-floor Heavy Leap teleports cleanly to target Z and resets fall time")
     me.x, me.y, me.z = 10, 10, 0
     me.teleportTo, me.setFallTime = nil, nil
-    getCell, SF.floorBlocks = origCell, origFloorBlocks
+    getCell, SF.floorBlocks, SF.edgeBlocks = origCell, origFloorBlocks, origEdgeBlocks
+    ISCoordConversion, getMouseXScaled, getMouseYScaled = origCoord, origMX, origMY
 end
 -- Cross-floor Sword Throw: passes target Z through aim and throwPath.
 do

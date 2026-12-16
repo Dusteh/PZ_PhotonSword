@@ -115,8 +115,57 @@ function PS.leapRange(heavy)
     return PS.power("LeapRange") * (heavy and 1.5 or 1)
 end
 
+-- Whether a tile entered from empty air (prevSq == nil) has a full-height wall on the side we crossed.
+local function airEntryBlocked(sq, mx, my)
+    if not (sq and sq.Is and IsoFlagType) then return false end
+    if my > 0 and IsoFlagType.WallN and sq:Is(IsoFlagType.WallN)
+            and not (IsoFlagType.HoppableN and sq:Is(IsoFlagType.HoppableN)) then
+        return true
+    end
+    if mx > 0 and IsoFlagType.WallW and sq:Is(IsoFlagType.WallW)
+            and not (IsoFlagType.HoppableW and sq:Is(IsoFlagType.HoppableW)) then
+        return true
+    end
+    return false
+end
+
+-- Whether the horizontal airspace at floor z from (x0, y0) to (x1, y1) is free of full-height walls.
+-- Empty air squares (nil) are passable in mid-air; low parapets/fences are hopped over via SF.edgeBlocks.
+local function clearAirPath(cell, x0, y0, x1, y1, z)
+    local dx, dy = x1 - x0, y1 - y0
+    local length = math.sqrt(dx * dx + dy * dy)
+    if length < 0.01 then return true end
+    local ux, uy = dx / length, dy / length
+    local prevX, prevY = math.floor(x0), math.floor(y0)
+    local prevSq = cell:getGridSquare(prevX, prevY, z)
+    local travelled = 0
+    while travelled < length do
+        travelled = math.min(travelled + 0.25, length)
+        local nx, ny = x0 + ux * travelled, y0 + uy * travelled
+        local sx, sy = math.floor(nx), math.floor(ny)
+        if sx ~= prevX or sy ~= prevY then
+            local nextSq = cell:getGridSquare(sx, sy, z)
+            local mx, my = sx - prevX, sy - prevY
+            if mx ~= 0 then
+                local stepX = cell:getGridSquare(prevX + mx, prevY, z)
+                if prevSq and stepX and SF.edgeBlocks and SF.edgeBlocks(prevSq, stepX, mx, 0) then return false end
+                if not prevSq and stepX and airEntryBlocked(stepX, mx, 0) then return false end
+                if my ~= 0 then
+                    if stepX and nextSq and SF.edgeBlocks and SF.edgeBlocks(stepX, nextSq, 0, my) then return false end
+                    if not stepX and nextSq and airEntryBlocked(nextSq, 0, my) then return false end
+                end
+            elseif my ~= 0 then
+                if prevSq and nextSq and SF.edgeBlocks and SF.edgeBlocks(prevSq, nextSq, 0, my) then return false end
+                if not prevSq and nextSq and airEntryBlocked(nextSq, 0, my) then return false end
+            end
+            prevX, prevY, prevSq = sx, sy, nextSq
+        end
+    end
+    return true
+end
+
 -- Whether (lx, ly, lz) is a valid cross-floor landing spot for Heavy Leap from (cx, cy, cz):
--- within max floor reach, free solid floor to land on, and clear 3D LOS.
+-- within max floor reach, free solid floor to land on, open vertical clearance, and clear upper airspace.
 local function validCrossFloorLanding(cx, cy, cz, lx, ly, lz, range)
     local maxDelta = SF.MAX_FLOOR_REACH or 3
     if lz == cz or math.abs(lz - cz) > maxDelta then return false end
@@ -127,20 +176,50 @@ local function validCrossFloorLanding(cx, cy, cz, lx, ly, lz, range)
     local sq = cell:getGridSquare(math.floor(lx), math.floor(ly), lz)
     if not sq or not sq:isFree(true) then return false end
     if lz ~= 0 and SF.floorBlocks and not SF.floorBlocks(sq) then return false end
-    return SF.clearLine(cx, cy, lx, ly, cz, lz)
+    if lz > cz then
+        -- Leaping up: open headroom above caster (no ceiling) and clear horizontal airspace at landing floor.
+        if SF.floorBlocks then
+            local sx, sy = math.floor(cx), math.floor(cy)
+            for fz = cz + 1, lz do
+                if SF.floorBlocks(cell:getGridSquare(sx, sy, fz)) then return false end
+            end
+        end
+        return clearAirPath(cell, cx, cy, lx, ly, lz)
+    else
+        -- Leaping down: clear horizontal airspace at takeoff floor and open drop column above landing tile.
+        if SF.floorBlocks then
+            local tx, ty = math.floor(lx), math.floor(ly)
+            for fz = lz + 1, cz do
+                if SF.floorBlocks(cell:getGridSquare(tx, ty, fz)) then return false end
+            end
+        end
+        return clearAirPath(cell, cx, cy, lx, ly, cz)
+    end
 end
 
--- Heavy Leap targeting when aiming up at a balcony/roof (z0 + 1..2) where the ground point is blocked or out of reach.
+-- Heavy Leap targeting when the cursor is over an upper balcony/roof (cz + 1..2).
+-- Checked before same-floor reachPoint because clicking a roof in isometric view projects to a ground tile
+-- inside the building, where reachPoint would otherwise stop short at the exterior wall on cz.
 local function upperFloorAim(character, cx, cy, cz, range)
     if not (ISCoordConversion and getMouseXScaled and getMouseYScaled) then return nil end
     if character.getJoypadBind and character:getJoypadBind() ~= -1 then return nil end
+    local cell = getCell and getCell()
+    if not (cell and cell.getGridSquare and SF.floorBlocks) then return nil end
     local mx, my = getMouseXScaled(), getMouseYScaled()
     local maxDelta = math.min(2, SF.MAX_FLOOR_REACH or 3)
-    for delta = 1, maxDelta do
+    for delta = maxDelta, 1, -1 do
         local fz = cz + delta
         local ok, ux, uy = pcall(ISCoordConversion.ToWorld, mx, my, fz)
-        if ok and ux and uy and validCrossFloorLanding(cx, cy, cz, ux, uy, fz, range) then
-            return ux, uy, fz
+        if ok and ux and uy then
+            local rawSq = cell:getGridSquare(math.floor(ux), math.floor(uy), fz)
+            if SF.floorBlocks(rawSq) then
+                local dx, dy = ux - cx, uy - cy
+                local l = math.sqrt(dx * dx + dy * dy)
+                if l > range then ux, uy = cx + dx / l * range, cy + dy / l * range end
+                if validCrossFloorLanding(cx, cy, cz, ux, uy, fz, range) then
+                    return ux, uy, fz
+                end
+            end
         end
     end
     return nil
@@ -150,7 +229,7 @@ function PS.leapGlide(caster, x, y, z)
     local fz = math.floor(caster:getZ())
     local tz = tonumber(z) and math.floor(tonumber(z)) or fz
     glides[caster] = { fromX = caster:getX(), fromY = caster:getY(), fromZ = fz, toX = x, toY = y, toZ = tz,
-        fromMs = getTimestampMs(), takeoffMs = PS.LEAP_TAKEOFF_MS, airMs = PS.LEAP_AIR_MS }
+        fromMs = getTimestampMs(), takeoffMs = PS.LEAP_TAKEOFF_MS, airMs = PS.LEAP_AIR_MS, atDestZ = (tz == fz) }
 end
 
 function PS.gliding(caster)
@@ -166,14 +245,30 @@ function PS.glideTick(now)
             local k = math.min(1, (elapsed - g.takeoffMs) / g.airMs)
             local nx = g.fromX + (g.toX - g.fromX) * k
             local ny = g.fromY + (g.toY - g.fromY) * k
-            if k >= 1 and g.toZ ~= g.fromZ and caster.teleportTo then
+            if g.toZ ~= g.fromZ and caster.setFallTime then
+                pcall(caster.setFallTime, caster, 0)
+            end
+            -- When leaping up, step onto toZ as soon as the arc reaches the upper floor so the caster
+            -- doesn't clip through the ground-floor interior mid-glide.
+            if not g.atDestZ and g.toZ > g.fromZ and k < 1 and caster.teleportTo then
+                local cell = getCell and getCell()
+                local upperSq = cell and cell.getGridSquare and cell:getGridSquare(math.floor(nx), math.floor(ny), g.toZ)
+                if SF.floorBlocks and SF.floorBlocks(upperSq) then
+                    caster:teleportTo(nx, ny, g.toZ)
+                    g.atDestZ = true
+                end
+            end
+            if k >= 1 and not g.atDestZ and caster.teleportTo then
                 caster:teleportTo(g.toX, g.toY, g.toZ)
-                if caster.setFallTime then pcall(caster.setFallTime, caster, 0) end
+                g.atDestZ = true
             else
                 caster:setX(nx)
                 caster:setY(ny)
             end
-            if k >= 1 then glides[caster] = nil end
+            if k >= 1 then
+                if g.toZ ~= g.fromZ and caster.setFallTime then pcall(caster.setFallTime, caster, 0) end
+                glides[caster] = nil
+            end
         end
     end
 end
@@ -198,15 +293,15 @@ PS.registerPower{
             end
             return false, "UI_PS_Power_Leap_Nowhere"
         end
+        if heavy then
+            local ux, uy, uz = upperFloorAim(character, cx, cy, cz, range)
+            if ux then return nil, { x = ux, y = uy, z = uz } end
+        end
         local dx, dy = tx - cx, ty - cy
         local l = math.sqrt(dx * dx + dy * dy)
         if l > range then tx, ty = cx + dx / l * range, cy + dy / l * range end
         local lx, ly = SF.reachPoint(cx, cy, tx, ty, cz, { hop = true })
         if not lx or (lx - cx) ^ 2 + (ly - cy) ^ 2 < 0.5 then
-            if heavy then
-                local ux, uy, uz = upperFloorAim(character, cx, cy, cz, range)
-                if ux then return nil, { x = ux, y = uy, z = uz } end
-            end
             return false, "UI_PS_Power_Leap_Nowhere"
         end
         return nil, { x = lx, y = ly, z = cz }
