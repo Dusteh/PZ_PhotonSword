@@ -722,9 +722,10 @@ function PS.gripStop(caster, target, data, why)
                     if SF.isMindless(z) and z.getHealth and z.setHealth then
                         local hp = z:getHealth() or 0
                         if hp <= collideDmg and z.Kill then
-                            pcall(z.Kill, z, caster)
+                            pcall(SF.killCharacter, caster, z) -- counted as the caster's kill
                         else
                             pcall(z.setHealth, z, math.max(0.01, hp - collideDmg))
+                            pcall(SF.creditHit, caster, z, false)
                         end
                     end
                     if not impactShown then
@@ -750,9 +751,10 @@ function PS.gripStop(caster, target, data, why)
                 local slamDmg = 0.22 * power * (1 + lvl * 0.15)
                 local hp = t:getHealth() or 0
                 if hp <= slamDmg and t.Kill then
-                    pcall(t.Kill, t, caster)
+                    pcall(SF.killCharacter, caster, t) -- counted as the caster's kill
                 else
                     pcall(t.setHealth, t, math.max(0.01, hp - slamDmg))
+                    pcall(SF.creditHit, caster, t, false)
                 end
             end
             if PS.showGripRelease then PS.showGripRelease(t, true) end
