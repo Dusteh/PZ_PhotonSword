@@ -311,6 +311,54 @@ check(math.abs(me.x - 11.5) < 1e-6, "a Leap glides: halfway there halfway throug
 PS.glideTick(PS.LEAP_MS * 2)
 check(me.x == 13 and not PS.gliding(me), "... and lands")
 me.x = 10
+-- Cross-floor Leap: only Heavy Leap crosses floors; normal Leap stays on caster's floor and server rejects cross-floor.
+do
+    local origCell = getCell
+    local origFloorBlocks = SF.floorBlocks
+    getCell = function()
+        return {
+            getGridSquare = function(_, x, y, z)
+                return {
+                    getX = function() return x end,
+                    getY = function() return y end,
+                    getZ = function() return z end,
+                    isFree = function() return true end,
+                    TreatAsSolidFloor = function() return true end,
+                }
+            end,
+        }
+    end
+    SF.floorBlocks = function(sq) return sq and sq.TreatAsSolidFloor and sq:TreatAsSolidFloor() or false end
+    local _, normalData = leap.aim(me, false, { x = 13, y = 10, z = 1 })
+    check(normalData and normalData.z == 0, "normal Leap stays on caster's own floor even if point.z differs")
+    check(leap.server(me, nil, nil, { x = 13, y = 10, z = 1, heavy = false }) == false,
+        "server refuses cross-floor Leap when not heavy")
+    local _, heavyData = leap.aim(me, true, { x = 13, y = 10, z = 1 })
+    check(heavyData and heavyData.z == 1, "Heavy Leap aims across floors to a free solid floor")
+    check(leap.server(me, nil, nil, { x = 13, y = 10, z = 1, heavy = true }) ~= false,
+        "server accepts Heavy Leap across floors")
+    local tpX, tpY, tpZ, fallZero
+    function me:teleportTo(x, y, z) tpX, tpY, tpZ = x, y, z; self.x, self.y, self.z = x, y, z end
+    function me:setFallTime(v) fallZero = (v == 0) end
+    PS.leapGlide(me, 13, 10, 1)
+    PS.glideTick(PS.LEAP_MS * 2)
+    check(tpX == 13 and tpY == 10 and tpZ == 1 and fallZero == true,
+        "cross-floor Heavy Leap teleports cleanly to target Z and resets fall time")
+    me.x, me.y, me.z = 10, 10, 0
+    me.teleportTo, me.setFallTime = nil, nil
+    getCell, SF.floorBlocks = origCell, origFloorBlocks
+end
+-- Cross-floor Sword Throw: passes target Z through aim and throwPath.
+do
+    local thrower = Char(10, 10)
+    thrower.held = blade
+    local hiTarget = Char(14, 10, { zombie = true })
+    function hiTarget:getZ() return 1 end
+    local _, td = throw.aim(thrower, false, { x = 14, y = 10, z = 1, target = hiTarget })
+    check(td and td.z == 1, "Sword Throw carries target floor Z")
+    local _, _, _, ez = PS.throwPath(thrower, 14, 10, 9, 1, 1)
+    check(ez == 1, "Sword Throw path reaches target floor Z")
+end
 -- Rush: 0.5s focus cast (moving breaks it), then RushSeconds buff, cooldown 0.
 check(SF.channels[PS.RUSH_ID] ~= nil and SF.channels[PS.RUSH_ID].still == true
     and SF.channels[PS.RUSH_ID].maxSeconds() == 0.5, "Rush is a 0.5s still cast that movement cancels")

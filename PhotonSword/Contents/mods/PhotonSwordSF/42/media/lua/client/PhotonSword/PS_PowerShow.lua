@@ -157,7 +157,7 @@ function PS.showPull(caster, tx, ty, ok, fullType, fromHand)
     }
 end
 
-function PS.showThrow(caster, weapon, ex, ey)
+function PS.showThrow(caster, weapon, ex, ey, ez)
     if not caster or not weapon then return end
     local texture = weapon.getTex and weapon:getTex() or nil
     local weaponId = weapon.getID and weapon:getID() or nil
@@ -175,7 +175,7 @@ function PS.showThrow(caster, weapon, ex, ey)
     flights[#flights + 1] = {
         caster = caster, weapon = weapon, weaponId = weaponId, texture = texture,
         wasTwoHand = wasTwoHand, unequipped = unequipped,
-        ex = ex, ey = ey, fromMs = getTimestampMs(),
+        ex = ex, ey = ey, ez = ez, fromMs = getTimestampMs(),
     }
 end
 
@@ -227,14 +227,15 @@ function PS.showMeditate(caster)
     meditates[caster] = { fromMs = getTimestampMs() }
 end
 
-function PS.showLeap(caster, fx, fy, tx, ty, heavy)
+function PS.showLeap(caster, fx, fy, tx, ty, heavy, fz, tz)
     if not caster then return end
-    local z = caster:getZ()
+    local z0 = tonumber(fz) or caster:getZ()
+    local z1 = tonumber(tz) or z0
     local col = heavy and HEAVY_COL or FORCE_COL
-    PS.showRing(fx, fy, z, 1.5, 360, col, 0.03)
+    PS.showRing(fx, fy, z0, 1.5, 360, col, 0.03)
     tethers[#tethers + 1] = {
         kind = "leap", caster = caster,
-        fx = fx, fy = fy, tx = tx, ty = ty, z = z,
+        fx = fx, fy = fy, tx = tx, ty = ty, z = z1, fz = z0, tz = z1,
         col = col, heavy = heavy == true, landed = false,
         fromMs = getTimestampMs(), ms = PS.LEAP_MS or 550,
     }
@@ -404,7 +405,8 @@ local function drawTethers(now, sparkTex, glowTex)
                     end
                 end
             elseif th.kind == "leap" then
-                local arcZ = z + math.sin(t * math.pi) * 0.85
+                local z0, z1 = th.fz or z, th.tz or z
+                local arcZ = z0 + (z1 - z0) * t + math.sin(t * math.pi) * 0.85
                 local sx, sy, zoom = toScreen(cx, cy, arcZ)
                 local sz = 24 / zoom
                 drawTex(glowTex or sparkTex, sx, sy, sz, sz * 0.6, th.col, (1 - t) * 0.7)
@@ -669,8 +671,9 @@ local function drawFlights(now, sparkTex)
             local k = t < 0.5 and t * 2 or (1 - t) * 2
             local cx, cy, z = f.caster:getX(), f.caster:getY(), f.caster:getZ()
             local x, y = cx + (f.ex - cx) * k, cy + (f.ey - cy) * k
-            local drew3d = f.weapon and render3D(f.weapon, x, y, z + CHEST, (t * 1440) % 360, "throw", f)
-            local sx, sy, zoom = toScreen(x, y, z + CHEST)
+            local fz = z + ((f.ez or z) - z) * k
+            local drew3d = f.weapon and render3D(f.weapon, x, y, fz + CHEST, (t * 1440) % 360, "throw", f)
+            local sx, sy, zoom = toScreen(x, y, fz + CHEST)
             local size = SIZE / zoom
             if sparkTex then
                 drawTex(sparkTex, sx, sy, size * 1.1, size * 1.1, FORCE_COL, 0.35)

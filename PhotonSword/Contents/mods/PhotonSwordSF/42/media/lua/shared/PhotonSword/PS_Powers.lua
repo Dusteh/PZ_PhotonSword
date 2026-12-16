@@ -437,31 +437,37 @@ PS.THROW_STEP = 0.25
 PS.THROW_REACH = 0.5 -- tiles from the blade's path to a character's feet that it strikes
 
 -- Where the throw goes, from the caster toward (tx, ty), at most range: the characters it strikes (heavy: up to
--- ThrowPierce, else the first) and where it stops (the last of them, a wall, or the end).
-function PS.throwPath(caster, tx, ty, range, pierce)
-    local cx, cy, z = caster:getX(), caster:getY(), math.floor(caster:getZ())
+-- ThrowPierce, else the first) and where it stops (the last of them, a wall, a solid floor/ceiling, or the end).
+-- tz (optional): target floor; defaults to caster's floor (clamped to SF.MAX_FLOOR_REACH floors away).
+function PS.throwPath(caster, tx, ty, range, pierce, tz)
+    local cx, cy, z0 = caster:getX(), caster:getY(), math.floor(caster:getZ())
+    local maxDelta = SF.MAX_FLOOR_REACH or 3
+    local z1 = tz ~= nil and math.floor(tz) or z0
+    if z1 > z0 + maxDelta then z1 = z0 + maxDelta elseif z1 < z0 - maxDelta then z1 = z0 - maxDelta end
     local dx, dy = tx - cx, ty - cy
     local l = math.sqrt(dx * dx + dy * dy)
-    if l < 0.01 then return {}, cx, cy end
+    if l < 0.01 then return {}, cx, cy, z0 end
     local ux, uy = dx / l, dy / l
     local hits, struck = {}, {}
-    local px, py = cx, cy
+    local px, py, pz = cx, cy, z0
+    local aimDist = math.max(0.5, math.min(range, l))
     local travelled = 0
     while travelled < range do
         travelled = math.min(travelled + PS.THROW_STEP, range)
         local nx, ny = cx + ux * travelled, cy + uy * travelled
-        if not SF.clearLine(px, py, nx, ny, z) then return hits, px, py end
-        px, py = nx, ny
-        for _, c in ipairs(SF.charactersInArea(nx, ny, z, PS.THROW_REACH, { except = caster, players = false,
+        local nz = z0 == z1 and z0 or math.floor(z0 + 0.5 + (z1 - z0) * math.min(1, travelled / aimDist))
+        if not SF.clearLine(px, py, nx, ny, pz, nz) then return hits, px, py, pz end
+        px, py, pz = nx, ny, nz
+        for _, c in ipairs(SF.charactersInArea(nx, ny, nz, PS.THROW_REACH, { except = caster, players = false,
                 sight = false })) do
             if not struck[c] then
                 struck[c] = true
                 hits[#hits + 1] = c
-                if #hits >= pierce then return hits, nx, ny end
+                if #hits >= pierce then return hits, nx, ny, nz end
             end
         end
     end
-    return hits, px, py
+    return hits, px, py, pz
 end
 
 function PS.throwServer(caster, data)
@@ -469,16 +475,17 @@ function PS.throwServer(caster, data)
     if not weapon then return false end
     local tx, ty = tonumber(data.x), tonumber(data.y)
     if not (tx and ty) then return false end
+    local tz = tonumber(data.z) or math.floor(caster:getZ())
     local heavy = data.heavy == true
     local pierce = (heavy and PS.power("ThrowPierce") or 1) + SF.getAbilityStat(caster, PS.THROW_ID, "pierce")
-    local hits, ex, ey = PS.throwPath(caster, tx, ty, PS.power("ThrowRange"), pierce)
+    local hits, ex, ey, ez = PS.throwPath(caster, tx, ty, PS.power("ThrowRange"), pierce, tz)
     local scale = PS.power("ThrowDamage") * (heavy and 1.5 or 1)
     for _, c in ipairs(hits) do
         local lo, hi = weapon:getMinDamage(), weapon:getMaxDamage()
         local damage = (lo + (hi - lo) * ZombRandFloat(0, 1)) * scale
         SF.hitNpc(c, caster, weapon, damage)
     end
-    data.ex, data.ey, data.hits = ex, ey, #hits
+    data.ex, data.ey, data.ez, data.hits = ex, ey, ez, #hits
     log("power_throw", { weapon = weapon:getFullType(), hits = #hits, heavy = heavy })
     if #hits == 0 then return SF.NO_TARGET end
 end
@@ -491,8 +498,12 @@ registerPower{
         if not point then return false, "UI_PS_Power_NoFacing" end
         local target = point.target
         local x, y = point.x, point.y
-        if target then x, y = target:getX(), target:getY() end
-        return nil, { x = x, y = y, z = math.floor(character:getZ()) }
+        local z = tonumber(point.z) or math.floor(character:getZ())
+        if target then
+            x, y = target:getX(), target:getY()
+            z = target.getZ and math.floor(target:getZ()) or z
+        end
+        return nil, { x = x, y = y, z = z }
     end,
     server = function(caster, target, point, data)
         return PS.throwServer(caster, data)
@@ -502,7 +513,8 @@ registerPower{
         local weapon = caster:getPrimaryHandItem()
         PS.playSoundAt(caster, PS.swingSound(data.heavy and "Gritty" or "Classic", 90))
         if PS.showThrow and weapon then
-            PS.showThrow(caster, weapon, tonumber(data.ex) or caster:getX(), tonumber(data.ey) or caster:getY())
+            PS.showThrow(caster, weapon, tonumber(data.ex) or caster:getX(), tonumber(data.ey) or caster:getY(),
+                tonumber(data.ez) or caster:getZ())
         end
         -- The weapon wears as a hit would, on its owner's client (where the game keeps the inventory).
         if weapon and caster:isLocalPlayer() and (tonumber(data.hits) or 0) > 0 and weapon.getConditionLowerChance then

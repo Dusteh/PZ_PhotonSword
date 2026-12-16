@@ -106,7 +106,7 @@ PS.findTargetNpc = findTargetNpc
 
 -- Leap --------------------------------------------------------------------------------------------------------------
 
-local glides = {} -- caster -> { fromX, fromY, toX, toY, fromMs, takeoffMs, airMs }
+local glides = {} -- caster -> { fromX, fromY, fromZ, toX, toY, toZ, fromMs, takeoffMs, airMs }
 PS.LEAP_TAKEOFF_MS = 140 -- stay planted during takeoff crouch so there's no ground slide
 PS.LEAP_AIR_MS = 460
 PS.LEAP_MS = PS.LEAP_TAKEOFF_MS + PS.LEAP_AIR_MS
@@ -115,9 +115,42 @@ function PS.leapRange(heavy)
     return PS.power("LeapRange") * (heavy and 1.5 or 1)
 end
 
-function PS.leapGlide(caster, x, y)
-    glides[caster] = { fromX = caster:getX(), fromY = caster:getY(), toX = x, toY = y, fromMs = getTimestampMs(),
-        takeoffMs = PS.LEAP_TAKEOFF_MS, airMs = PS.LEAP_AIR_MS }
+-- Whether (lx, ly, lz) is a valid cross-floor landing spot for Heavy Leap from (cx, cy, cz):
+-- within max floor reach, free solid floor to land on, and clear 3D LOS.
+local function validCrossFloorLanding(cx, cy, cz, lx, ly, lz, range)
+    local maxDelta = SF.MAX_FLOOR_REACH or 3
+    if lz == cz or math.abs(lz - cz) > maxDelta then return false end
+    local dx, dy = lx - cx, ly - cy
+    if dx * dx + dy * dy > range * range then return false end
+    local cell = getCell and getCell()
+    if not cell or not cell.getGridSquare then return false end
+    local sq = cell:getGridSquare(math.floor(lx), math.floor(ly), lz)
+    if not sq or not sq:isFree(true) then return false end
+    if lz ~= 0 and SF.floorBlocks and not SF.floorBlocks(sq) then return false end
+    return SF.clearLine(cx, cy, lx, ly, cz, lz)
+end
+
+-- Heavy Leap targeting when aiming up at a balcony/roof (z0 + 1..2) where the ground point is blocked or out of reach.
+local function upperFloorAim(character, cx, cy, cz, range)
+    if not (ISCoordConversion and getMouseXScaled and getMouseYScaled) then return nil end
+    if character.getJoypadBind and character:getJoypadBind() ~= -1 then return nil end
+    local mx, my = getMouseXScaled(), getMouseYScaled()
+    local maxDelta = math.min(2, SF.MAX_FLOOR_REACH or 3)
+    for delta = 1, maxDelta do
+        local fz = cz + delta
+        local ok, ux, uy = pcall(ISCoordConversion.ToWorld, mx, my, fz)
+        if ok and ux and uy and validCrossFloorLanding(cx, cy, cz, ux, uy, fz, range) then
+            return ux, uy, fz
+        end
+    end
+    return nil
+end
+
+function PS.leapGlide(caster, x, y, z)
+    local fz = math.floor(caster:getZ())
+    local tz = tonumber(z) and math.floor(tonumber(z)) or fz
+    glides[caster] = { fromX = caster:getX(), fromY = caster:getY(), fromZ = fz, toX = x, toY = y, toZ = tz,
+        fromMs = getTimestampMs(), takeoffMs = PS.LEAP_TAKEOFF_MS, airMs = PS.LEAP_AIR_MS }
 end
 
 function PS.gliding(caster)
@@ -131,8 +164,15 @@ function PS.glideTick(now)
             glides[caster] = nil
         elseif elapsed >= g.takeoffMs then
             local k = math.min(1, (elapsed - g.takeoffMs) / g.airMs)
-            caster:setX(g.fromX + (g.toX - g.fromX) * k)
-            caster:setY(g.fromY + (g.toY - g.fromY) * k)
+            local nx = g.fromX + (g.toX - g.fromX) * k
+            local ny = g.fromY + (g.toY - g.fromY) * k
+            if k >= 1 and g.toZ ~= g.fromZ and caster.teleportTo then
+                caster:teleportTo(g.toX, g.toY, g.toZ)
+                if caster.setFallTime then pcall(caster.setFallTime, caster, 0) end
+            else
+                caster:setX(nx)
+                caster:setY(ny)
+            end
             if k >= 1 then glides[caster] = nil end
         end
     end
@@ -144,37 +184,67 @@ PS.registerPower{
     moves = { "ps.force_leap" },
     aim = function(character, heavy, point)
         if not point then return false, "UI_PS_Power_NoFacing" end
-        local cx, cy = character:getX(), character:getY()
+        local cx, cy, cz = character:getX(), character:getY(), math.floor(character:getZ())
         local tx, ty = point.x, point.y
+        local tz = tonumber(point.z) and math.floor(tonumber(point.z)) or cz
+        local range = PS.leapRange(heavy)
+        -- Only Heavy Leap can cross between floors (up onto a balcony/roof or down to a lower floor).
+        if heavy and tz ~= cz then
+            local dx, dy = tx - cx, ty - cy
+            local l = math.sqrt(dx * dx + dy * dy)
+            if l > range then tx, ty = cx + dx / l * range, cy + dy / l * range end
+            if validCrossFloorLanding(cx, cy, cz, tx, ty, tz, range) then
+                return nil, { x = tx, y = ty, z = tz }
+            end
+            return false, "UI_PS_Power_Leap_Nowhere"
+        end
         local dx, dy = tx - cx, ty - cy
         local l = math.sqrt(dx * dx + dy * dy)
-        local range = PS.leapRange(heavy)
         if l > range then tx, ty = cx + dx / l * range, cy + dy / l * range end
-        local lx, ly = SF.reachPoint(cx, cy, tx, ty, math.floor(character:getZ()), { hop = true })
-        if not lx or (lx - cx) ^ 2 + (ly - cy) ^ 2 < 0.5 then return false, "UI_PS_Power_Leap_Nowhere" end
-        return nil, { x = lx, y = ly, z = math.floor(character:getZ()) }
+        local lx, ly = SF.reachPoint(cx, cy, tx, ty, cz, { hop = true })
+        if not lx or (lx - cx) ^ 2 + (ly - cy) ^ 2 < 0.5 then
+            if heavy then
+                local ux, uy, uz = upperFloorAim(character, cx, cy, cz, range)
+                if ux then return nil, { x = ux, y = uy, z = uz } end
+            end
+            return false, "UI_PS_Power_Leap_Nowhere"
+        end
+        return nil, { x = lx, y = ly, z = cz }
     end,
     server = function(caster, target, point, data)
         local lx, ly = tonumber(data.x), tonumber(data.y)
-        if not (lx and ly) or not within(caster, lx, ly, PS.leapRange(data.heavy) + 0.5) then return false end
-        local rx, ry = SF.reachPoint(caster:getX(), caster:getY(), lx, ly, math.floor(caster:getZ()), { hop = true })
-        if not rx or (rx - lx) ^ 2 + (ry - ly) ^ 2 > 0.5 then return false end
+        local cz = math.floor(caster:getZ())
+        local lz = tonumber(data.z) and math.floor(tonumber(data.z)) or cz
+        local heavy = data.heavy == true
+        local range = PS.leapRange(heavy)
+        if not (lx and ly) or not within(caster, lx, ly, range + 0.5) then return false end
+        if lz ~= cz then
+            if not heavy or not validCrossFloorLanding(caster:getX(), caster:getY(), cz, lx, ly, lz, range + 0.5) then
+                return false
+            end
+        else
+            local rx, ry = SF.reachPoint(caster:getX(), caster:getY(), lx, ly, cz, { hop = true })
+            if not rx or (rx - lx) ^ 2 + (ry - ly) ^ 2 > 0.5 then return false end
+        end
+        data.fz = cz
         local downed = 0
-        if data.heavy then
-            for _, c in ipairs(SF.charactersInArea(lx, ly, caster:getZ(), 1.2, { except = caster, players = false })) do
+        if heavy then
+            for _, c in ipairs(SF.charactersInArea(lx, ly, lz, 1.2, { except = caster, players = false })) do
                 SF.knockDown(c, caster)
                 downed = downed + 1
             end
         end
-        log("power_leap", { heavy = data.heavy == true, downed = downed })
+        log("power_leap", { heavy = heavy, downed = downed, dz = lz - cz })
     end,
     show = function(caster, target, point, data)
         local fx, fy = caster and caster:getX(), caster and caster:getY()
+        local fz = tonumber(data.fz) or (caster and math.floor(caster:getZ())) or 0
         local tx, ty = tonumber(data.x), tonumber(data.y)
+        local tz = tonumber(data.z) or fz
         if caster and caster:isLocalPlayer() and tx then
-            PS.leapGlide(caster, tx, ty)
+            PS.leapGlide(caster, tx, ty, tz)
         end
-        if caster and tx and PS.showLeap then PS.showLeap(caster, fx, fy, tx, ty, data.heavy == true) end
+        if caster and tx and PS.showLeap then PS.showLeap(caster, fx, fy, tx, ty, data.heavy == true, fz, tz) end
         if caster then PS.playSoundAt(caster, PS.swingSound("Smooth", 110)) end
     end,
 }
