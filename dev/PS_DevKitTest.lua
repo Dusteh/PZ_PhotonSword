@@ -432,6 +432,41 @@ test("ignite and extinguish keep charge and crystal", function(t)
     t.eq(PS.getCrystal(dark), "Red", "crystal after extinguishing")
 end)
 
+-- A shove never cuts, with the blade lit and heavy attacks on: made the way Push Vehicle makes one (setDoShove, then
+-- AttemptAttack), as the shove key does.
+test("a shove cuts nothing", function(t)
+    local SF = require "StyleFramework/SF_Attacks"
+    t.need(SF.registerSwing ~= nil and PS.onSwing ~= nil, "Style Framework's swing handlers aren't in")
+    local hilt = t.item(PS.HILT_TYPE)
+    PS.setCharge(hilt, 1)
+    PS.fitCrystal(hilt, "Red")
+    local lit = PS.swap(t.player, hilt, true)
+    t.need(lit ~= nil and PS.isIgnited(lit), "ignite didn't make a blade")
+    t.cleanup(function() if lit:getContainer() then lit:getContainer():Remove(lit) end end)
+    local hands = { t.player:getPrimaryHandItem(), t.player:getSecondaryHandItem() }
+    t.cleanup(function() t.player:setPrimaryHandItem(hands[1]) t.player:setSecondaryHandItem(hands[2]) end)
+    t.player:setPrimaryHandItem(lit)
+    t.player:setSecondaryHandItem(lit)
+    local wasHeavy = SF.isHeavyMode(t.player)
+    SF.setHeavyMode(t.player, true)
+    t.cleanup(function() SF.setHeavyMode(t.player, wasHeavy) end)
+    t.stub(PS, "canCutAnything", function() return true end)
+    local cuts, realRun = 0, SF.runEffect
+    t.stub(SF, "runEffect", function(c, id, ...)
+        if id == PS.CUT_EFFECT then
+            cuts = cuts + 1
+            return true
+        end
+        return realRun(c, id, ...)
+    end)
+    t.ok(PS.swingCuts(t.player, lit), "a heavy swing of this blade would cut")
+    t.wait(500)
+    t.player:setDoShove(true)
+    t.player:AttemptAttack(0.0)
+    t.wait(1500)
+    t.eq(cuts, 0, "cuts from a shove")
+end)
+
 test("crystals fit the hilt as weapon parts", function(t)
     local hilt = t.item(PS.HILT_TYPE)
     PS.setCharge(hilt, 1)

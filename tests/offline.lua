@@ -1326,6 +1326,30 @@ do -- Force Mastery base skill + level-scaling Heavy Grip AoE
     SF.charactersInArea = prevArea
 end
 
+-- Cutting (PS_Cut.lua) listens to Style Framework's swing handlers: a heavy swing of an ignited blade cuts, a shove
+-- (the shove key, or Push Vehicle's shove) never does.
+do
+    local handlers = {}
+    SF.registerSwing = function(id, fn) handlers[id] = fn end
+    package.preload["StyleFramework/SF_Attacks"] = function() return SF end
+    package.loaded["PhotonSword/PS_Cut"] = nil
+    require "PhotonSword/PS_Cut"
+    check(handlers.photonsword_cut == PS.onSwing, "cut: registered with Style Framework's swing handlers")
+    local realIgnited, realCuts, realHeavy = PS.isIgnited, PS.canCutAnything, SF.isHeavyMode
+    PS.isIgnited, PS.canCutAnything, SF.isHeavyMode = function() return true end, function() return true end,
+        function() return true end
+    local cutter = { class = "IsoPlayer", isLocalPlayer = function() return true end,
+        getDir = function() return { dx = function() return 1 end, dy = function() return 0 end } end }
+    local realRun, cuts = SF.runEffect, {}
+    SF.runEffect = function(_, id, _, data) cuts[#cuts + 1] = { id = id, data = data } return true end
+    PS.onSwing(cutter, {}, "shove")
+    check(#cuts == 0, "cut: a shove with the blade lit and heavy attacks on cuts nothing")
+    PS.onSwing(cutter, {}, "attack")
+    check(#cuts == 1 and cuts[1].id == PS.CUT_EFFECT and cuts[1].data.dx == 1,
+        "cut: a heavy attack cuts, ahead of the player")
+    PS.isIgnited, PS.canCutAnything, SF.isHeavyMode, SF.runEffect = realIgnited, realCuts, realHeavy, realRun
+end
+
 print = realPrint
 print(string.format("%d checks, %d failed", checks, fails))
 os.exit(fails == 0 and 0 or 1)

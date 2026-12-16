@@ -48,14 +48,18 @@ function PS.swingCuts(character, weapon)
         and PS.isIgnited(weapon) and PS.canCutAnything() and SF.isHeavyMode(character)
 end
 
-if not isServer() and Events.OnWeaponSwing then
-    Events.OnWeaponSwing.Add(function(character, weapon)
-        if not PS.swingCuts(character, weapon) then
-            return
-        end
-        local dir = character:getDir()
-        SF.runEffect(character, PS.CUT_EFFECT, nil, { dx = dir:dx(), dy = dir:dy() })
-    end)
+-- A heavy swing cuts; a shove (the shove key, or a mod shoving, as Push Vehicle does) never does. Style Framework tells
+-- each swing once the game has said what it was (the client: only local players' swings are told).
+function PS.onSwing(character, weapon, kind)
+    if kind == "shove" or not PS.swingCuts(character, weapon) then
+        return
+    end
+    local dir = character:getDir()
+    SF.runEffect(character, PS.CUT_EFFECT, nil, { dx = dir:dx(), dy = dir:dy() })
+end
+
+if not isServer() then
+    SF.registerSwing("photonsword_cut", PS.onSwing)
 end
 
 return PS
