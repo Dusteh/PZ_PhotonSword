@@ -92,8 +92,11 @@ reads mods only at startup.
 
 ## Current status
 
-Status (2026-11-27): the sword, its NPC support and the thirteen photon powers are built, and the in-game suites
-pass (`SFDevKit.testAll()`: 55 passed, 0 failed; see In-game tests). Still open: Echoes of Humanity's survivor
+Status (2026-12-17): the sword, its NPC support and the twelve photon powers are built, and the in-game suites
+passed on 2026-11-27 (`SFDevKit.testAll()`: 55 passed, 0 failed; see In-game tests). Since then: Force Mastery (the
+mod's own skill) and Heavy Grip's gravity well (2026-12-13/14), dismemberment through Style Framework's bisection
+(2026-12-13), powers aimed across floors (2026-12-15), and kill credit and shove-proof cutting (2026-12-16); each
+below. Still open: Echoes of Humanity's survivor
 parry is off (`PS.SURVIVOR_PARRY`), the A-Life duel test is left out of `testAll` (A-Life's NPCs don't hold their
 swords in a duel, an A-Life issue), and the new Workshop items and the originals' deprecation uploads are still to
 do. Prepared for multiplayer but untested.
@@ -161,7 +164,16 @@ do. Prepared for multiplayer but untested.
   (`IsoThumpable`) follows Destroy Player-Built Objects. Cut Effect: Set on Fire lights the far side of an edge or
   the square in front, never the player's own. Other players' safehouses are never cut, and Style Framework's
   effects allow at most 8 per 250 ms per player. (Until 2026-11-25 cutting had its own Toggle Cutting hotkey and
-  `cut` command; both are gone.)
+  `cut` command; both are gone.) A shove never cuts (2026-12-16): the cut listens through Style Framework's
+  `SF.registerSwing`, which tells shoves (Space, Push Vehicle's push) from swings; in game `PSTest` "a shove cuts
+  nothing".
+- **Dismemberment** (`shared/PhotonSword/PS_Style.lua`, on Style Framework's bisection, `SF.registerBisection`;
+  2026-12-13): a hit of the ignited blade (at least 0.25 damage) may sever, cauterized, with an ember glow: a 55% base
+  chance, scaled per move (`moveCuts`): the diagonal cuts favour an arm (x1.4), the horizontal sweep the waist (x1.5),
+  the heavy cleave the waist (x2), the heavy slam the head (x1.6), and the thrust never cuts. A zombie halved at the
+  waist leaves its legs to topple and may crawl on (65%); a severed head may live on, snapping, until finished. The
+  chances, survival, living heads and lethal cuts on NPCs are Style Framework's sandbox options (Bisection Chance
+  Multiplier, Bisected Crawler Survival Chance, Living Severed Head Chance, Allow Lethal Bisection on NPCs).
 - **No blood**: `shared/PhotonSword/PS_NoBlood.lua` resets a held ignited blade's blood level to 0
   on each player update, since vanilla bloodies any weapon that hits and has no script switch.
 - **Sound** (`media/scripts/sounds_photonsword.txt`): ignite, extinguish, three swing variants, two
@@ -303,13 +315,20 @@ do. Prepared for multiplayer but untested.
     and re-equips on return; walls stop it. Heavy: half as hard again, through up to three. It wears as a hit would.
     10% endurance, 6 s.
   - **Grip** (channelled: Style Framework's `SF_Channels.lua`): locks onto the zombie or NPC under the cursor (with
-    near-point and 65° forward-cone fallback via `PS.findGripTarget`, 6 tiles, in sight), lifts and chokes them
+    near-point and 65° forward-cone fallback via `PS.findGripTarget`, 12 tiles (`GripRange`), in sight), lifts and chokes them
     (`PSGripped = true` → `PS_ForceChoked` at priority 300 / condition priority 280 across player and all zombie/A-Life
     shell states) and holds them in place (`frozen`) for as long as you keep it up: 5% endurance to take hold, 6% a
     second after, 8 s at most. An NPC is choked too (4% of its health a second, `SF.damageNpc`, each mod's way, shown
     on every client); a zombie, which doesn't breathe, is only held. It ends when you use it again, move, run out of
-    endurance, or it leaves your reach or sight. Heavy: chokes twice as hard, 9% a second, and throws it 3 tiles and
-    knocks it down when you let go. 15 s.
+    endurance, or it leaves your reach or sight. 15 s.
+    **Heavy Grip** (since 2026-12-14) is an area: aimed at a point (no target needed), it takes every zombie and NPC
+    within `GripHeavyRadius` (2 tiles, plus `GripHeavyRadiusPerLevel` 0.35 a Force Mastery level) of it, up to
+    `GripHeavyMaxTargets` (6, one more every two levels), and pulls in any that wander in while it lasts (`PS.gripTargetsInArea`).
+    They float, drawn inward like a black hole (smoky grey and black wisps), NPCs choked twice as hard, at 1.5 times the
+    endurance a second. Let go and they slam together at the centre: knocked down, hurt by the collision (more with
+    more bodies and with Force Mastery), with an implosion. A single body is thrown 3 tiles and knocked down instead.
+    Zombies the slam kills count as the caster's kills, and its hits towards the sword as favourite weapon
+    (`SF.killCharacter`, `SF.creditHit`, 2026-12-16).
   - **Meditate** (channelled): standing still, holds the meditation pose until the channel ends, easing stress, panic
     and unhappiness (2% of each a second) and restoring endurance (1% a second), up to 60 s. Free. A zombie or a
     fighting NPC within 5 tiles in sight won't let it begin and breaks it. 30 s.
@@ -342,6 +361,17 @@ do. Prepared for multiplayer but untested.
     sooner, a quarter more) for the powers, Forked Storm (two more targets), and for the blade Through Throw (one more
     body), Steady Guard (10 points likelier to deflect a bullet) and Thrifty Cell (a quarter less battery drain). The
     player sees and equips them in the Styles tab, under Progress. Prepared for multiplayer but untested.
+  - **Force Mastery** (`shared/PhotonSword/PS_Mastery.lua`, 2026-12-13): the mod's own skill, 0 to 10, in the
+    Skills panel (perk `PhotonMastery`), on Style Framework's `SF.registerMastery`, as Awakened's Magick. It grows with
+    each power that affects something (as much as the power gives its track) and each strike of an ignited blade
+    (`MasteryXpRate`, 100%). Each level makes the powers 10% stronger (`MasteryPower`) and reach 4% farther
+    (`MasteryReach`), multiplied with tracks and enhancements, and widens Heavy Grip. The level also counts as the
+    blade's skill (`SF.addItemSkill`). The player can dial their own level down with Style Framework's Power Level slider
+    in the ability picker. NPCs have none. `PS.masteryLevel`, `PS.mastery(character, "power"|"reach")`.
+  - **Across floors** (2026-12-15, Style Framework's multi-floor aiming, `SF.MAX_FLOOR_REACH` = 3): Push, Pull and
+    Grip take targets up to three floors above or below, Blade Throw flies to them, and a heavy Leap lands up to three
+    floors up or down (`SF.crossFloorAim`, checked again on the server). Leap crosses roof and floor gaps and stays aloft
+    over open air on its way (`SF.reachPoint`'s `gap`).
   - In game: `PSTest.run("powers")`; `PSDevKit.holos()` gives a holo of each, `PSDevKit.learnPowers()` learns them
     all, `PSDevKit.spawnNpc()` brings a friendly A-Life NPC, `PSDevKit.setup()` learns them all and lowers your
     health (for Drain), spawning an NPC if none is near. `SFDevKit.testAll()` (Style Framework's dev kit) runs these
