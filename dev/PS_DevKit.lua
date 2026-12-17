@@ -2,6 +2,7 @@
 -- deployed copy (media/lua/server/PhotonSword/) unless run with --release, and the Workshop folder
 -- never contains it.
 -- Manual-only: call PSDevKit.give(getPlayer()) from the debug Lua console to hand out the kit
+-- PSDevKit.spawnCairn(dx, dy) places a Meditation Cairn, PSDevKit.ritualKit() gives what its rites take.
 -- (a charged, ignited photon sword in both hands, spare batteries and crystals, and Long Blade at KIT.longBlade).
 -- Nothing is handed out automatically on spawn or game join.
 
@@ -239,6 +240,39 @@ function PSDevKit.spawnShrine(dx, dy)
     print(string.format("[PSDevKit] placed 1x2 Monastic Shrine at (%d,%d)-(%d,%d): right-click or press E to use", x,
         y, x + 1, y))
     return true
+end
+
+-- A Meditation Cairn dx, dy tiles off (default 2 east), as if built, and what its rites take: candles, a battery,
+-- stones and a Photon crystal. Returns the cairn.
+function PSDevKit.spawnCairn(dx, dy)
+    require "PhotonSword/PS_Rituals"
+    local SFR = require "StyleFramework/SF_Rituals"
+    local p = getPlayer()
+    if not p then return nil end
+    local cell = getCell()
+    local sq = cell:getGridSquare(math.floor(p:getX()) + (dx or 2), math.floor(p:getY()) + (dy or 0),
+        math.floor(p:getZ()))
+    if not sq then return nil end
+    local cairn = IsoObject.new(cell, sq, PS.CAIRN_PREFIX .. "0")
+    sq:AddTileObject(cairn)
+    SFR.markRitualSite(cairn, PS.CAIRN_SITE)
+    print(string.format("[PSDevKit] placed a Meditation Cairn at (%d,%d): stand beside it, press E", sq:getX(),
+        sq:getY()))
+    return cairn
+end
+
+function PSDevKit.ritualKit()
+    local inv = getPlayer():getInventory()
+    local given = {}
+    for fullType, count in pairs({ ["Base.Candle"] = 8, ["Base.Battery"] = 2, ["Base.Stone2"] = 4,
+        ["ArtifactParts.PhotonCrystal_Cyan"] = 2 }) do
+        for _ = 1, count do
+            local item = inv:AddItem(fullType)
+            if item then given[#given + 1] = item end
+        end
+    end
+    print("[PSDevKit] " .. #given .. " offerings in your inventory")
+    return given
 end
 
 -- testAll (Style Framework's dev kit) runs every PSTest suite, then this setup.

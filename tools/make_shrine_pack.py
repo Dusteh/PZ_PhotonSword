@@ -229,7 +229,8 @@ def build_depth_image_from_alpha(im):
     return depth
 
 
-def write_pack(named, path):
+def write_pack(named, path, pack_name=None):
+    pack_name = pack_name or PACK_NAME
     from PIL import Image
     PAGE = 2048
     sprites = []
@@ -257,19 +258,21 @@ def write_pack(named, path):
         page = page.crop((0, 0, PAGE, used[3]))
         png = io.BytesIO()
         page.save(png, "PNG", optimize=True)
-        data += pstr(PACK_NAME + str(n)) + i32(len(placed)) + i32(1) + entries + i32(len(png.getvalue())) + png.getvalue()
+        data += pstr(pack_name + str(n)) + i32(len(placed)) + i32(1) + entries + i32(len(png.getvalue())) + png.getvalue()
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "wb") as f:
         f.write(data)
 
 
-def write_tiles(props_list, path):
+def write_tiles(props_list, path, tileset=None, number=None):
+    tileset = tileset or TILESET
+    number = number or TILESET_NUMBER
     data = b"tdef" + i32(1) + i32(1)
     count = len(props_list)
     rows = (count + COLUMNS - 1) // COLUMNS
     slots = COLUMNS * rows
-    data += (TILESET + "\n" + TILESET + ".png\n").encode("ascii")
-    data += i32(COLUMNS) + i32(rows) + i32(TILESET_NUMBER) + i32(slots)
+    data += (tileset + "\n" + tileset + ".png\n").encode("ascii")
+    data += i32(COLUMNS) + i32(rows) + i32(number) + i32(slots)
     for p in props_list:
         data += i32(len(p)) + b"".join((k + "\n" + v + "\n").encode("ascii") for k, v in p)
     data += i32(0) * (slots - count)

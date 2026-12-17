@@ -549,12 +549,17 @@ PS.registerPower{
 
 -- Sense -------------------------------------------------------------------------------------------------------------
 
+-- Sense's reach in tiles: SenseRadius, widened by the "range" stat in percent (Heightened Sense, PS_Rituals.lua).
+function PS.senseRadius(caster)
+    return PS.power("SenseRadius") * math.max(0.1, 1 + SF.getAbilityStat(caster, PS.SENSE_ID, "range") / 100)
+end
+
 PS.registerPower{
     id = PS.SENSE_ID, name = "Sense", range = 1, endurance = "SenseEndurance", cooldown = "SenseCooldown",
     colour = PS.MIND_COLOUR, moves = { "ps.force_mind" },
     aim = function(character) return character, {} end,
     server = function(caster)
-        local near = SF.charactersInArea(caster:getX(), caster:getY(), caster:getZ(), PS.power("SenseRadius"),
+        local near = SF.charactersInArea(caster:getX(), caster:getY(), caster:getZ(), PS.senseRadius(caster),
             { except = caster, players = false, sight = false, max = 1 })
         if #near == 0 then return SF.NO_TARGET end
     end,
@@ -563,7 +568,7 @@ PS.registerPower{
         if caster and caster:isLocalPlayer() and SF.sense then
             local tracking = math.max(1, perkLevel(caster, Perks and Perks.Tracking))
             local ms = PS.power("SenseSeconds") * 1000 * tracking * (data.heavy and 2 or 1) * PS.castPower(data)
-            local n = SF.sense(caster, PS.power("SenseRadius"), ms, PS.MIND_COLOUR)
+            local n = SF.sense(caster, PS.senseRadius(caster), ms, PS.MIND_COLOUR)
             log("power_sense", { count = n, tracking = tracking, ms = ms })
         end
     end,

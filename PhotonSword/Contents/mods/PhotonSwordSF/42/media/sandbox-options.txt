@@ -317,3 +317,15 @@ option PhotonSword.GripHeavyRadiusPerLevel
 
 option PhotonSword.GripHeavyMaxTargets
 {type = integer, min = 1, max = 20, default = 6, page = PhotonSword, translation = PhotonSword_GripHeavyMaxTargets,}
+
+option PhotonSword.RitualEnduranceRegen
+{type = double, min = 0, max = 10, default = 1, page = PhotonSword, translation = PhotonSword_RitualEnduranceRegen,}
+
+option PhotonSword.RitualSanctuaryRadius
+{type = integer, min = 1, max = 60, default = 25, page = PhotonSword, translation = PhotonSword_RitualSanctuaryRadius,}
+
+option PhotonSword.RitualSanctuaryHours
+{type = integer, min = 1, max = 336, default = 48, page = PhotonSword, translation = PhotonSword_RitualSanctuaryHours,}
+
+option PhotonSword.RitualFarSenseRadius
+{type = integer, min = 0, max = 1000, default = 250, page = PhotonSword, translation = PhotonSword_RitualFarSenseRadius,}

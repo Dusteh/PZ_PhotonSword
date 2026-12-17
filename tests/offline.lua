@@ -1350,6 +1350,9 @@ do
     PS.isIgnited, PS.canCutAnything, SF.isHeavyMode, SF.runEffect = realIgnited, realCuts, realHeavy, realRun
 end
 
+-- Rituals (PS_Rituals.lua): tests/test_rituals.lua.
+dofile(here .. "/tests/test_rituals.lua")(check, here, shared, PS, SF)
+
 print = realPrint
 print(string.format("%d checks, %d failed", checks, fails))
 os.exit(fails == 0 and 0 or 1)

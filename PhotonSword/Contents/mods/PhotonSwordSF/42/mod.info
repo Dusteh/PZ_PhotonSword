@@ -20,3 +20,5 @@ loadModAfter=\StyleFramework,\ArtifactParts
 incompatible=\PhotonSword
 pack=PhotonSwordShrine
 tiledef=PhotonSwordShrineDef 7812
+pack=PhotonSwordCairn
+tiledef=PhotonSwordCairnDef 7813

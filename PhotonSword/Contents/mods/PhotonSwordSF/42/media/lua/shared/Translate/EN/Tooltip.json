@@ -11,5 +11,6 @@
     "Tooltip_PS_HoloStorm": "Teaches Storm: lightning leaps from your hand to the aimed target and arcs to others nearby, hurting and stunning them. Heavy: harder, arcing to two more.",
     "Tooltip_PS_HoloDrain": "Teaches Drain: draws health from the aimed NPC into you (no effect on zombies). Heavy: drains more.",
     "Tooltip_PS_ResonanceTier": "Monastic Resonance Tier %1 (-%2 pct battery drain)",
-    "Tooltip_PS_HoloFear": "Teaches Fear: sends every nearby NPC in sight fleeing for a while (no effect on zombies). Heavy: farther and longer."
+    "Tooltip_PS_HoloFear": "Teaches Fear: sends every nearby NPC in sight fleeing for a while (no effect on zombies). Heavy: farther and longer.",
+    "Tooltip_PS_MeditationCairn": "A small cairn crowned with a Photon crystal, for Photon Sword's rituals. Stand beside it and press E (or right-click it) to pick a rite. Most rites use it up."
 }

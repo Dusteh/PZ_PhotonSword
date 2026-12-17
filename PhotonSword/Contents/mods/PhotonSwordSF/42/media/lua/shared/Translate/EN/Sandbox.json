@@ -253,5 +253,14 @@
     "Sandbox_PhotonSword_GripHeavyRadiusPerLevel": "Heavy Grip: Extra Radius per Level (tiles)",
     "Sandbox_PhotonSword_GripHeavyRadiusPerLevel_tooltip": "Additional area-of-effect radius in tiles added to Heavy Grip for each level of Force Mastery.",
     "Sandbox_PhotonSword_GripHeavyMaxTargets": "Heavy Grip: Base Max Targets",
-    "Sandbox_PhotonSword_GripHeavyMaxTargets_tooltip": "Maximum number of zombies/NPCs held at once by Heavy Grip at Force Mastery level 0 (increases by +1 every 2 levels)."
+    "Sandbox_PhotonSword_GripHeavyMaxTargets_tooltip": "Maximum number of zombies/NPCs held at once by Heavy Grip at Force Mastery level 0 (increases by +1 every 2 levels).",
+    "Sandbox_Title_PhotonSword_Rituals": "Rituals",
+    "Sandbox_PhotonSword_RitualEnduranceRegen": "Ritual: Breath of Endurance per Minute (%)",
+    "Sandbox_PhotonSword_RitualEnduranceRegen_tooltip": "Endurance regained each game minute while Breath of Endurance lasts, in percent of full.",
+    "Sandbox_PhotonSword_RitualSanctuaryRadius": "Ritual: Sanctuary of Stillness Radius (tiles)",
+    "Sandbox_PhotonSword_RitualSanctuaryRadius_tooltip": "How far around the Monastic Shrine the Sanctuary of Stillness keeps the dead away.",
+    "Sandbox_PhotonSword_RitualSanctuaryHours": "Ritual: Sanctuary of Stillness Hours",
+    "Sandbox_PhotonSword_RitualSanctuaryHours_tooltip": "How many game hours the Sanctuary of Stillness lasts.",
+    "Sandbox_PhotonSword_RitualFarSenseRadius": "Ritual: Far Sense Radius (tiles)",
+    "Sandbox_PhotonSword_RitualFarSenseRadius_tooltip": "How far around the shrine Far Sense draws the map (0 disables it)."
 }

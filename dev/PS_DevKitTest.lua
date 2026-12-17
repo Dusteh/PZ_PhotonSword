@@ -1567,3 +1567,83 @@ powerTest("WATCH: the Monastic Shrine's blades of light ignite round you, then f
         t.wait(500)
     end
 end)
+
+---------------------------------------------------------------------------------------------------
+-- Rituals (PS_Rituals.lua): a rite at the cairn takes its offering and the cairn and gives its boon (counted in the
+-- stats the powers read); a rare rite at the Monastic Shrine leaves the shrine and lays its sanctuary.
+---------------------------------------------------------------------------------------------------
+
+local ritualTest = PSTest.suite("Photon Rituals")
+
+local function ritualReady(t)
+    require "PhotonSword/PS_Rituals"
+    local SFR = require "StyleFramework/SF_Rituals"
+    local p = t.player
+    t.stub(SFR, "getRawMasteryLevel", function() return 10 end)
+    local record = SFR._Rituals.record(p, true)
+    local cds = {}
+    for id, at in pairs(record.cd) do cds[id] = at record.cd[id] = nil end
+    t.cleanup(function()
+        local r = SFR._Rituals.record(p, true)
+        r.cd = cds
+        for _, id in ipairs({ "ps_cell_attuned", "ps_heightened_sense", "ps_resonant_focus" }) do
+            SFR.clearBoon(p, id)
+        end
+    end)
+    local given = PSDevKit.ritualKit()
+    t.cleanup(function()
+        for _, item in ipairs(given) do
+            local c = item:getContainer()
+            if c then c:Remove(item) end
+        end
+    end)
+    return SFR
+end
+
+ritualTest("a cairn rite gives its boon and uses up the cairn", function(t)
+    local SFR, p = ritualReady(t), t.player
+    local cairn = PSDevKit.spawnCairn(2, 0)
+    t.need(cairn ~= nil, "couldn't place a cairn")
+    t.cleanup(function() if cairn:getSquare() then cairn:getSquare():transmitRemoveItemFromSquare(cairn) end end)
+    t.ok(SFR.getRitualSiteForObject(cairn).id == PS.CAIRN_SITE, "the cairn is a ritual site")
+    local drain = SFR.getTrackStat(p, PS.BLADE_TRACK, "drain")
+    local batteries = p:getInventory():getCountTypeRecurse("Base.Battery")
+    local ok, why = SFR.canPerformRitual(p, "ps_cell_attunement", cairn)
+    t.ok(ok, "Cell Attunement is ready (" .. tostring(why) .. ")")
+    SFR.performRitual(p, "ps_cell_attunement", cairn)
+    t.ok(SFR.hasBoon(p, "ps_cell_attuned"), "it's on")
+    t.eq(SFR.getTrackStat(p, PS.BLADE_TRACK, "drain"), drain - 40, "the blade's drain")
+    t.eq(p:getInventory():getCountTypeRecurse("Base.Battery"), batteries - 1, "batteries")
+    t.ok(cairn:getSquare() == nil, "the cairn is used up")
+    local second = PSDevKit.spawnCairn(2, 0)
+    t.cleanup(function() if second:getSquare() then second:getSquare():transmitRemoveItemFromSquare(second) end end)
+    local radius = PS.senseRadius(p)
+    SFR.performRitual(p, "ps_heightened_sense", second)
+    t.ok(PS.senseRadius(p) > radius, "Heightened Sense reaches further (" .. radius .. " to " .. PS.senseRadius(p)
+        .. " tiles)")
+end)
+
+ritualTest("a rare rite at the shrine leaves the shrine", function(t)
+    local SFR, p = ritualReady(t), t.player
+    t.need(PSDevKit.spawnShrine(-3, 0), "couldn't place a shrine")
+    local sq = getCell():getGridSquare(math.floor(p:getX()) - 3, math.floor(p:getY()), math.floor(p:getZ()))
+    local shrine
+    for i = 0, sq:getObjects():size() - 1 do
+        local obj = sq:getObjects():get(i)
+        if SFR.getRitualSiteForObject(obj) then shrine = obj end
+    end
+    t.need(shrine ~= nil, "the shrine isn't a ritual site")
+    t.cleanup(function()
+        for _, obj in ipairs(SFR.ritualSiteParts(shrine)) do
+            if obj:getSquare() then obj:getSquare():transmitRemoveItemFromSquare(obj) end
+        end
+    end)
+    SFR.performRitual(p, "ps_resonant_focus", shrine)
+    t.ok(SFR.hasBoon(p, "ps_resonant_focus"), "Resonant Focus is on")
+    t.ok(shrine:getSquare() ~= nil, "the shrine stays")
+    SFR.performRitual(p, "ps_sanctuary_of_stillness", shrine)
+    local zones = SFR.ritualZonesAt(shrine:getX() + 0.5, shrine:getY() + 0.5, shrine:getZ())
+    t.ok(#zones >= 1 and zones[1].radius == PS.ritualSetting("RitualSanctuaryRadius"),
+        "the Sanctuary of Stillness is laid round the shrine")
+    for _, zone in ipairs(zones) do SFR.removeRitualZone(zone.id) end
+end)

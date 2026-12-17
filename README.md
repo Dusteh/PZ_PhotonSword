@@ -289,6 +289,21 @@ do. Prepared for multiplayer but untested.
   in its sneak pose (`photonsword.sneak`). `PS.toggleTrace = true` logs each automatic toggle.
 - **The Monastic Shrine in use** (`client/PhotonSword/PS_ShrineShow.lua`): blades of light ignite one by one in a circle
   round whoever is at it, with rings rising through them, and flare up when the action lands. Everyone near sees it.
+- **Rituals** (`shared/PhotonSword/PS_Rituals.lua`, `scripts/entity_ps_cairn.txt`, on Style Framework's ritual core):
+  - **The Meditation Cairn** is a one-tile buildable (Build menu, Miscellaneous: 5 stones and a candle; tile
+    `ps_cairn_01_0` from `tools/make_cairn_pack.py`). Press E beside it, or right-click it, to pick a rite. Everyday
+    rites use it up: Stillness of Mind (Force Mastery 1, a candle: stress and panic clear, and Meditate, Sense and
+    Suggestion come back 20% sooner for 6 h), Breath of Endurance (1, a candle: 1% endurance a minute for 4 h), Cell
+    Attunement (1, a battery: the blade drains 40% slower for 8 h), Blade Communion (2, a Photon crystal kept and a
+    candle: the guard deflects 10% more for 6 h), Heightened Sense (2, a candle: Sense reaches 50% further for 6 h),
+    and Inner Storm (4, a Photon crystal kept and a candle: Storm leaps to 2 more targets, 15% harder, for 4 h).
+  - **The Monastic Shrine** keeps everything it did. Its window adds **Rare rites**, which never use it up: Resonant
+    Focus (Force Mastery 3, a Photon crystal spent: double Force Mastery XP for 4 h), Calm of Ages (5, 3 candles: no
+    stress or panic for a day, and every power comes back 15% sooner), Sanctuary of Stillness (4, 2 candles and 4
+    stones: the dead keep 25 tiles off the shrine for 2 days), and Far Sense (4, a Photon crystal kept and 2 candles:
+    the map within 250 tiles is known). Each rite has its own cooldown (12 h everyday, 72 h rare).
+  - Sandbox options (section Rituals): RitualEnduranceRegen, RitualSanctuaryRadius, RitualSanctuaryHours,
+    RitualFarSenseRadius. Prepared for multiplayer but untested.
 - **Photon powers** (`shared/PhotonSword/PS_Powers.lua`, `shared/PhotonSword/PS_PowersMore.lua`,
   `shared/PhotonSword/PS_PowerMoves.lua`, `client/PhotonSword/PS_PowerShow.lua`): Style Framework abilities in their
   own group ("Photon Sword: Powers" in the Abilities picker), slotted and cast like any other, costing endurance only.
