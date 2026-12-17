@@ -147,6 +147,7 @@ return function(check, here, shared, PS, SF)
     local script = read(MEDIA .. "scripts/entity_ps_cairn.txt")
     check(script:find("row = ps_cairn_01_0,", 1, true) and script:find("OnCreate = PSCairn.OnCreate", 1, true)
         and script:find("isThumpable = false", 1, true), "rituals: the build script lays the cairn and tags it")
+    check(script:find("category = Mystic,", 1, true), "rituals: the cairn is in the Mystic build category")
     check(read(shared .. "Translate/EN/Recipes.json"):find('"PS_MeditationCairn"', 1, true)
         and read(shared .. "Translate/EN/Tooltip.json"):find('"Tooltip_PS_MeditationCairn"', 1, true),
         "rituals: the build menu names it and explains it")

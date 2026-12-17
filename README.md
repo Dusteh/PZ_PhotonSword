@@ -290,7 +290,7 @@ do. Prepared for multiplayer but untested.
 - **The Monastic Shrine in use** (`client/PhotonSword/PS_ShrineShow.lua`): blades of light ignite one by one in a circle
   round whoever is at it, with rings rising through them, and flare up when the action lands. Everyone near sees it.
 - **Rituals** (`shared/PhotonSword/PS_Rituals.lua`, `scripts/entity_ps_cairn.txt`, on Style Framework's ritual core):
-  - **The Meditation Cairn** is a one-tile buildable (Build menu, Miscellaneous: 5 stones and a candle; tile
+  - **The Meditation Cairn** is a one-tile buildable (Build menu, Mystic: 5 stones and a candle; tile
     `ps_cairn_01_0` from `tools/make_cairn_pack.py`). Press E beside it, or right-click it, to pick a rite. Everyday
     rites use it up: Stillness of Mind (Force Mastery 1, a candle: stress and panic clear, and Meditate, Sense and
     Suggestion come back 20% sooner for 6 h), Breath of Endurance (1, a candle: 1% endurance a minute for 4 h), Cell

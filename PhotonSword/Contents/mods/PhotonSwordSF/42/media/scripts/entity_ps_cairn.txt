@@ -37,7 +37,7 @@ module Base
         {
             timedAction = BuildCairn,
             time = 300,
-            category = Miscellaneous,
+            category = Mystic,
             Tooltip = Tooltip_PS_MeditationCairn,
             inputs
             {

@@ -1600,6 +1600,11 @@ local function ritualReady(t)
     return SFR
 end
 
+ritualTest("the cairn is in the Build menu", function(t)
+    local ok, problems = SFDevKit.buildable("PS_MeditationCairn", { "ps_cairn_01_0" })
+    t.ok(ok, "the cairn can be built: " .. table.concat(problems or {}, "; "))
+end)
+
 ritualTest("a cairn rite gives its boon and uses up the cairn", function(t)
     local SFR, p = ritualReady(t), t.player
     local cairn = PSDevKit.spawnCairn(2, 0)
