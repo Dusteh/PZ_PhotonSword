@@ -3,3 +3,7 @@ __pycache__/
 releases/
 */Contents/mods/*/42/java/*.jar
 .working/
+tools/rendered_shrine/
+tools/shrine_preview.png
+tools/rendered_cairn/
+tools/cairn_preview.png

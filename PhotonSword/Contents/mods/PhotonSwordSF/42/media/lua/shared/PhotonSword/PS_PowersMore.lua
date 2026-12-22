@@ -25,7 +25,8 @@ local PS = require "PhotonSword/PS_Powers"
 local D = PS.POWER_DEFAULTS
 D.LeapRange, D.LeapEndurance, D.LeapCooldown = 5, 0.1, 4
 D.RushSeconds, D.RushSpeed, D.RushEndurance, D.RushEndurancePerSecond, D.RushCooldown = 8, 3, 0.03, 0, 0
-D.SuggestionSeconds, D.SuggestionRange, D.SuggestionRadius, D.SuggestionEndurance, D.SuggestionCooldown = 30, 8, 6, 0.1, 30
+D.SuggestionSeconds, D.SuggestionRange, D.SuggestionRadius, D.SuggestionEndurance, D.SuggestionCooldown = 30, 8, 6,
+    0.1, 30
 D.SenseRadius, D.SenseSeconds, D.SenseEndurance, D.SenseCooldown = 20, 300, 0.05, 20
 D.StormRange, D.StormArc, D.StormTargets, D.StormDamage, D.StormNpcDamage = 8, 3, 4, 0.5, 10
 D.StormEndurance, D.StormCooldown = 0.18, 15
@@ -105,7 +106,7 @@ PS.findTargetNpc = findTargetNpc
 
 -- Leap --------------------------------------------------------------------------------------------------------------
 
-local glides = {} -- caster -> { fromX, fromY, toX, toY, fromMs, takeoffMs, airMs }
+local glides = {} -- caster -> { fromX, fromY, fromZ, toX, toY, toZ, fromMs, takeoffMs, airMs }
 PS.LEAP_TAKEOFF_MS = 140 -- stay planted during takeoff crouch so there's no ground slide
 PS.LEAP_AIR_MS = 460
 PS.LEAP_MS = PS.LEAP_TAKEOFF_MS + PS.LEAP_AIR_MS
@@ -114,9 +115,155 @@ function PS.leapRange(heavy)
     return PS.power("LeapRange") * (heavy and 1.5 or 1)
 end
 
-function PS.leapGlide(caster, x, y)
-    glides[caster] = { fromX = caster:getX(), fromY = caster:getY(), toX = x, toY = y, fromMs = getTimestampMs(),
-        takeoffMs = PS.LEAP_TAKEOFF_MS, airMs = PS.LEAP_AIR_MS }
+-- Whether a tile entered from empty air (prevSq == nil) has a full-height wall on the side we crossed.
+local function airEntryBlocked(sq, mx, my)
+    if not (sq and sq.Is and IsoFlagType) then return false end
+    if my > 0 and IsoFlagType.WallN and sq:Is(IsoFlagType.WallN)
+            and not (IsoFlagType.HoppableN and sq:Is(IsoFlagType.HoppableN)) then
+        return true
+    end
+    if mx > 0 and IsoFlagType.WallW and sq:Is(IsoFlagType.WallW)
+            and not (IsoFlagType.HoppableW and sq:Is(IsoFlagType.HoppableW)) then
+        return true
+    end
+    return false
+end
+
+-- Whether the horizontal airspace at floor z from (x0, y0) to (x1, y1) is free of full-height walls.
+-- Empty air squares (nil) are passable in mid-air; low parapets/fences are hopped over via SF.edgeBlocks.
+local function clearAirPath(cell, x0, y0, x1, y1, z)
+    local dx, dy = x1 - x0, y1 - y0
+    local length = math.sqrt(dx * dx + dy * dy)
+    if length < 0.01 then return true end
+    local ux, uy = dx / length, dy / length
+    local prevX, prevY = math.floor(x0), math.floor(y0)
+    local prevSq = cell:getGridSquare(prevX, prevY, z)
+    local travelled = 0
+    while travelled < length do
+        travelled = math.min(travelled + 0.25, length)
+        local nx, ny = x0 + ux * travelled, y0 + uy * travelled
+        local sx, sy = math.floor(nx), math.floor(ny)
+        if sx ~= prevX or sy ~= prevY then
+            local nextSq = cell:getGridSquare(sx, sy, z)
+            local mx, my = sx - prevX, sy - prevY
+            if mx ~= 0 then
+                local stepX = cell:getGridSquare(prevX + mx, prevY, z)
+                if prevSq and stepX and SF.edgeBlocks and SF.edgeBlocks(prevSq, stepX, mx, 0) then return false end
+                if not prevSq and stepX and airEntryBlocked(stepX, mx, 0) then return false end
+                if my ~= 0 then
+                    if stepX and nextSq and SF.edgeBlocks and SF.edgeBlocks(stepX, nextSq, 0, my) then return false end
+                    if not stepX and nextSq and airEntryBlocked(nextSq, 0, my) then return false end
+                end
+            elseif my ~= 0 then
+                if prevSq and nextSq and SF.edgeBlocks and SF.edgeBlocks(prevSq, nextSq, 0, my) then return false end
+                if not prevSq and nextSq and airEntryBlocked(nextSq, 0, my) then return false end
+            end
+            prevX, prevY, prevSq = sx, sy, nextSq
+        end
+    end
+    return true
+end
+
+-- Whether (lx, ly, lz) is a valid cross-floor landing spot for Heavy Leap from (cx, cy, cz):
+-- within max floor reach, free solid floor to land on, open vertical clearance, and clear upper airspace.
+local function validCrossFloorLanding(cx, cy, cz, lx, ly, lz, range)
+    local maxDelta = SF.MAX_FLOOR_REACH or 3
+    if lz == cz or math.abs(lz - cz) > maxDelta then return false end
+    local dx, dy = lx - cx, ly - cy
+    if dx * dx + dy * dy > range * range then return false end
+    local cell = getCell and getCell()
+    if not cell or not cell.getGridSquare then return false end
+    local sq = cell:getGridSquare(math.floor(lx), math.floor(ly), lz)
+    if not sq or not sq:isFree(true) then return false end
+    if lz ~= 0 and SF.floorBlocks and not SF.floorBlocks(sq) then return false end
+    if lz > cz then
+        -- Leaping up: open headroom above caster (no ceiling) and clear horizontal airspace at landing floor.
+        if SF.floorBlocks then
+            local sx, sy = math.floor(cx), math.floor(cy)
+            for fz = cz + 1, lz do
+                if SF.floorBlocks(cell:getGridSquare(sx, sy, fz)) then return false end
+            end
+        end
+        return clearAirPath(cell, cx, cy, lx, ly, lz)
+    else
+        -- Leaping down: clear horizontal airspace at takeoff floor and open drop column above landing tile.
+        if SF.floorBlocks then
+            local tx, ty = math.floor(lx), math.floor(ly)
+            for fz = lz + 1, cz do
+                if SF.floorBlocks(cell:getGridSquare(tx, ty, fz)) then return false end
+            end
+        end
+        return clearAirPath(cell, cx, cy, lx, ly, cz)
+    end
+end
+
+-- Heavy Leap targeting when the cursor is over an upper balcony/roof (cz + 1..maxDelta).
+-- Checked before same-floor reachPoint because clicking a roof in isometric view projects to a ground tile
+-- inside the building, where reachPoint would otherwise stop short at the exterior wall on cz.
+local function upperFloorAim(character, cx, cy, cz, range)
+    if not (ISCoordConversion and getMouseXScaled and getMouseYScaled) then return nil end
+    if character.getJoypadBind and character:getJoypadBind() ~= -1 then return nil end
+    local cell = getCell and getCell()
+    if not (cell and cell.getGridSquare and SF.floorBlocks) then return nil end
+    local mx, my = getMouseXScaled(), getMouseYScaled()
+    local maxDelta = SF.MAX_FLOOR_REACH or 3
+    for delta = maxDelta, 1, -1 do
+        local fz = cz + delta
+        local ok, ux, uy = pcall(ISCoordConversion.ToWorld, mx, my, fz)
+        if ok and ux and uy then
+            local rawSq = cell:getGridSquare(math.floor(ux), math.floor(uy), fz)
+            if SF.floorBlocks(rawSq) then
+                local dx, dy = ux - cx, uy - cy
+                local l = math.sqrt(dx * dx + dy * dy)
+                if l > range then ux, uy = cx + dx / l * range, cy + dy / l * range end
+                if validCrossFloorLanding(cx, cy, cz, ux, uy, fz, range) then
+                    return ux, uy, fz
+                end
+            end
+        end
+    end
+    return nil
+end
+
+-- Heavy Leap targeting when standing on an upper floor (cz > 0) and aiming out over open air at a lower floor
+-- (cz - 1..cz - maxDelta). Bypasses SF.clearLine's rejection of empty air squares outside roof edges.
+local function lowerFloorAim(character, cx, cy, cz, range)
+    if cz <= 0 then return nil end
+    if not (ISCoordConversion and getMouseXScaled and getMouseYScaled) then return nil end
+    if character.getJoypadBind and character:getJoypadBind() ~= -1 then return nil end
+    local cell = getCell and getCell()
+    if not (cell and cell.getGridSquare and SF.floorBlocks) then return nil end
+    local mx, my = getMouseXScaled(), getMouseYScaled()
+    local okCur, curX, curY = pcall(ISCoordConversion.ToWorld, mx, my, cz)
+    if okCur and curX and curY then
+        local curSq = cell:getGridSquare(math.floor(curX), math.floor(curY), cz)
+        if SF.floorBlocks(curSq) then return nil end
+    end
+    local maxDelta = SF.MAX_FLOOR_REACH or 3
+    for delta = 1, maxDelta do
+        local fz = cz - delta
+        if fz < 0 then break end
+        local ok, lx, ly = pcall(ISCoordConversion.ToWorld, mx, my, fz)
+        if ok and lx and ly then
+            local rawSq = cell:getGridSquare(math.floor(lx), math.floor(ly), fz)
+            if rawSq and (fz == 0 or SF.floorBlocks(rawSq)) then
+                local dx, dy = lx - cx, ly - cy
+                local l = math.sqrt(dx * dx + dy * dy)
+                if l > range then lx, ly = cx + dx / l * range, cy + dy / l * range end
+                if validCrossFloorLanding(cx, cy, cz, lx, ly, fz, range) then
+                    return lx, ly, fz
+                end
+            end
+        end
+    end
+    return nil
+end
+
+function PS.leapGlide(caster, x, y, z)
+    local fz = math.floor(caster:getZ())
+    local tz = tonumber(z) and math.floor(tonumber(z)) or fz
+    glides[caster] = { fromX = caster:getX(), fromY = caster:getY(), fromZ = fz, toX = x, toY = y, toZ = tz,
+        fromMs = getTimestampMs(), takeoffMs = PS.LEAP_TAKEOFF_MS, airMs = PS.LEAP_AIR_MS, atDestZ = (tz == fz) }
 end
 
 function PS.gliding(caster)
@@ -130,50 +277,122 @@ function PS.glideTick(now)
             glides[caster] = nil
         elseif elapsed >= g.takeoffMs then
             local k = math.min(1, (elapsed - g.takeoffMs) / g.airMs)
-            caster:setX(g.fromX + (g.toX - g.fromX) * k)
-            caster:setY(g.fromY + (g.toY - g.fromY) * k)
-            if k >= 1 then glides[caster] = nil end
+            local nx = g.fromX + (g.toX - g.fromX) * k
+            local ny = g.fromY + (g.toY - g.fromY) * k
+            local elevated = g.fromZ > 0 or g.toZ ~= g.fromZ
+            if elevated and caster.setFallTime then
+                pcall(caster.setFallTime, caster, 0)
+            end
+            -- When leaping up, step onto toZ as soon as the arc reaches the upper floor so the caster
+            -- doesn't clip through the ground-floor interior mid-glide.
+            if not g.atDestZ and g.toZ > g.fromZ and k < 1 and caster.teleportTo then
+                local cell = getCell and getCell()
+                local upperSq = cell and cell.getGridSquare and cell:getGridSquare(math.floor(nx), math.floor(ny), g.toZ)
+                if SF.floorBlocks and SF.floorBlocks(upperSq) then
+                    caster:teleportTo(nx, ny, g.toZ)
+                    g.atDestZ = true
+                end
+            end
+            if k >= 1 and (not g.atDestZ or g.fromZ > 0) and caster.teleportTo then
+                caster:teleportTo(g.toX, g.toY, g.toZ)
+                g.atDestZ = true
+            else
+                caster:setX(nx)
+                caster:setY(ny)
+                -- Keep elevated same-floor glides from dropping under PZ gravity while crossing roof gaps.
+                if g.fromZ > 0 and g.toZ == g.fromZ and caster.setZ then
+                    pcall(caster.setZ, caster, g.toZ)
+                end
+            end
+            if k >= 1 then
+                if elevated and caster.setFallTime then pcall(caster.setFallTime, caster, 0) end
+                glides[caster] = nil
+            end
         end
     end
 end
 
 PS.registerPower{
-    id = PS.LEAP_ID, name = "Leap", range = 10, projectile = true, endurance = "LeapEndurance", cooldown = "LeapCooldown",
+    id = PS.LEAP_ID, name = "Leap", range = 10, projectile = true, endurance = "LeapEndurance",
+        cooldown = "LeapCooldown",
     moves = { "ps.force_leap" },
     aim = function(character, heavy, point)
         if not point then return false, "UI_PS_Power_NoFacing" end
-        local cx, cy = character:getX(), character:getY()
+        local cx, cy, cz = character:getX(), character:getY(), math.floor(character:getZ())
         local tx, ty = point.x, point.y
+        local tz = tonumber(point.z) and math.floor(tonumber(point.z)) or cz
+        local range = PS.leapRange(heavy)
+        -- Only Heavy Leap can cross between floors (up onto a balcony/roof or down to a lower floor).
+        if heavy and point.target and tz ~= cz then
+            local dx, dy = tx - cx, ty - cy
+            local l = math.sqrt(dx * dx + dy * dy)
+            if l > range then tx, ty = cx + dx / l * range, cy + dy / l * range end
+            if validCrossFloorLanding(cx, cy, cz, tx, ty, tz, range) then
+                return nil, { x = tx, y = ty, z = tz }
+            end
+            return false, "UI_PS_Power_Leap_Nowhere"
+        end
+        if heavy then
+            local ux, uy, uz = upperFloorAim(character, cx, cy, cz, range)
+            if ux then return nil, { x = ux, y = uy, z = uz } end
+        end
+        if heavy and tz ~= cz then
+            local dx, dy = tx - cx, ty - cy
+            local l = math.sqrt(dx * dx + dy * dy)
+            if l > range then tx, ty = cx + dx / l * range, cy + dy / l * range end
+            if validCrossFloorLanding(cx, cy, cz, tx, ty, tz, range) then
+                return nil, { x = tx, y = ty, z = tz }
+            end
+            return false, "UI_PS_Power_Leap_Nowhere"
+        end
+        if heavy then
+            local lx, ly, lz = lowerFloorAim(character, cx, cy, cz, range)
+            if lx then return nil, { x = lx, y = ly, z = lz } end
+        end
         local dx, dy = tx - cx, ty - cy
         local l = math.sqrt(dx * dx + dy * dy)
-        local range = PS.leapRange(heavy)
         if l > range then tx, ty = cx + dx / l * range, cy + dy / l * range end
-        local lx, ly = SF.reachPoint(cx, cy, tx, ty, math.floor(character:getZ()), { hop = true })
-        if not lx or (lx - cx) ^ 2 + (ly - cy) ^ 2 < 0.5 then return false, "UI_PS_Power_Leap_Nowhere" end
-        return nil, { x = lx, y = ly, z = math.floor(character:getZ()) }
+        local lx, ly = SF.reachPoint(cx, cy, tx, ty, cz, { hop = true, gap = true })
+        if not lx or (lx - cx) ^ 2 + (ly - cy) ^ 2 < 0.5 then
+            return false, "UI_PS_Power_Leap_Nowhere"
+        end
+        return nil, { x = lx, y = ly, z = cz }
     end,
     server = function(caster, target, point, data)
         local lx, ly = tonumber(data.x), tonumber(data.y)
-        if not (lx and ly) or not within(caster, lx, ly, PS.leapRange(data.heavy) + 0.5) then return false end
-        local rx, ry = SF.reachPoint(caster:getX(), caster:getY(), lx, ly, math.floor(caster:getZ()), { hop = true })
-        if not rx or (rx - lx) ^ 2 + (ry - ly) ^ 2 > 0.5 then return false end
+        local cz = math.floor(caster:getZ())
+        local lz = tonumber(data.z) and math.floor(tonumber(data.z)) or cz
+        local heavy = data.heavy == true
+        local range = PS.leapRange(heavy)
+        if not (lx and ly) or not within(caster, lx, ly, range + 0.5) then return false end
+        if lz ~= cz then
+            if not heavy or not validCrossFloorLanding(caster:getX(), caster:getY(), cz, lx, ly, lz, range + 0.5) then
+                return false
+            end
+        else
+            local rx, ry = SF.reachPoint(caster:getX(), caster:getY(), lx, ly, cz, { hop = true, gap = true })
+            if not rx or (rx - lx) ^ 2 + (ry - ly) ^ 2 > 0.5 then return false end
+        end
+        data.fz = cz
         local downed = 0
-        if data.heavy then
-            for _, c in ipairs(SF.charactersInArea(lx, ly, caster:getZ(), 1.2, { except = caster, players = false })) do
+        if heavy then
+            for _, c in ipairs(SF.charactersInArea(lx, ly, lz, 1.2, { except = caster, players = false })) do
                 SF.knockDown(c, caster)
                 downed = downed + 1
             end
         end
-        log("power_leap", { heavy = data.heavy == true, downed = downed })
+        log("power_leap", { heavy = heavy, downed = downed, dz = lz - cz })
     end,
     show = function(caster, target, point, data)
         local fx, fy = caster and caster:getX(), caster and caster:getY()
+        local fz = tonumber(data.fz) or (caster and math.floor(caster:getZ())) or 0
         local tx, ty = tonumber(data.x), tonumber(data.y)
+        local tz = tonumber(data.z) or fz
         if caster and caster:isLocalPlayer() and tx then
-            PS.leapGlide(caster, tx, ty)
+            PS.leapGlide(caster, tx, ty, tz)
         end
-        if caster and tx and PS.showLeap then PS.showLeap(caster, fx, fy, tx, ty, data.heavy == true) end
-        if caster then caster:getEmitter():playSound(PS.swingSound("Smooth", 110)) end
+        if caster and tx and PS.showLeap then PS.showLeap(caster, fx, fy, tx, ty, data.heavy == true, fz, tz) end
+        if caster then PS.playSoundAt(caster, PS.swingSound("Smooth", 110)) end
     end,
 }
 
@@ -231,7 +450,7 @@ function PS.rushTick(now)
             if SF.stopChannel then SF.stopChannel(caster, PS.RUSH_ID, "walked") end
         elseif now - c.fromMs >= c.ms then
             rushCasts[caster] = nil
-            local secs = PS.power("RushSeconds") * (c.heavy and 1.5 or 1)
+            local secs = PS.power("RushSeconds") * (c.heavy and 1.5 or 1) * (c.power or 1)
             PS.startRushBuff(caster, secs)
             halo(caster, "UI_PS_Power_Rush_Begin", true)
         end
@@ -253,6 +472,9 @@ SF.registerChannel(PS.RUSH_ID, {
     maxSeconds = function() return PS.RUSH_CAST_SECONDS end,
     endurancePerSecond = 0,
     still = true,
+    stop = function(_, _, data, why)
+        if why == "time" and data._worked then data._worked() end
+    end,
 })
 
 PS.registerPower{
@@ -260,7 +482,8 @@ PS.registerPower{
     moves = { "ps.force_surge" }, channelId = PS.RUSH_ID,
     aim = function(character) return character, {} end,
     server = function(caster, target, point, data)
-        SF.startChannel(caster, PS.RUSH_ID, nil, data)
+        SF.startChannel(caster, PS.RUSH_ID, nil, { heavy = data.heavy, _worked = SF.awardOnce(caster, PS.RUSH_ID) })
+        return SF.NO_TARGET -- until the casting is done: walking off breaks it
     end,
     show = function(caster, target, point, data)
         if not caster then return end
@@ -270,6 +493,7 @@ PS.registerPower{
                 fromMs = getTimestampMs(),
                 ms = PS.RUSH_CAST_SECONDS * 1000,
                 heavy = data.heavy == true,
+                power = PS.castPower(data),
             }
         end
     end,
@@ -298,10 +522,11 @@ PS.registerPower{
         end
         local n = 0
         for _, c in ipairs(list) do
-            if SF.applyStatus(c, "calm", PS.power("SuggestionSeconds") * 1000, caster) then n = n + 1 end
+            if SF.applyStatus(c, "calm", PS.power("SuggestionSeconds") * 1000 * PS.castPower(data), caster) then n = n + 1 end
         end
         data.count = n
         log("power_suggestion", { count = n, heavy = data.heavy == true })
+        if n == 0 then return SF.NO_TARGET end
     end,
     show = function(caster, target, point, data)
         local n = tonumber(data.count) or 0
@@ -309,13 +534,14 @@ PS.registerPower{
             local list = {}
             if n > 0 then
                 if data.heavy then
-                    list = SF.charactersInArea(caster:getX(), caster:getY(), caster:getZ(), PS.power("SuggestionRadius") + 1,
+                    list = SF.charactersInArea(caster:getX(), caster:getY(), caster:getZ(),
+                        PS.power("SuggestionRadius") + 1,
                         { except = caster, players = false, mindful = true, wants = SF.isNpc })
                 elseif target then
                     list = { target }
                 end
             end
-            PS.showSuggestion(caster, list, PS.power("SuggestionSeconds") * 1000, data.heavy == true)
+            PS.showSuggestion(caster, list, PS.power("SuggestionSeconds") * 1000 * PS.castPower(data), data.heavy == true)
         end
         halo(caster, n > 0 and "UI_PS_Power_Suggestion_Done" or "UI_PS_Power_Suggestion_Nothing", n > 0)
     end,
@@ -323,16 +549,26 @@ PS.registerPower{
 
 -- Sense -------------------------------------------------------------------------------------------------------------
 
+-- Sense's reach in tiles: SenseRadius, widened by the "range" stat in percent (Heightened Sense, PS_Rituals.lua).
+function PS.senseRadius(caster)
+    return PS.power("SenseRadius") * math.max(0.1, 1 + SF.getAbilityStat(caster, PS.SENSE_ID, "range") / 100)
+end
+
 PS.registerPower{
     id = PS.SENSE_ID, name = "Sense", range = 1, endurance = "SenseEndurance", cooldown = "SenseCooldown",
     colour = PS.MIND_COLOUR, moves = { "ps.force_mind" },
     aim = function(character) return character, {} end,
+    server = function(caster)
+        local near = SF.charactersInArea(caster:getX(), caster:getY(), caster:getZ(), PS.senseRadius(caster),
+            { except = caster, players = false, sight = false, max = 1 })
+        if #near == 0 then return SF.NO_TARGET end
+    end,
     show = function(caster, target, point, data)
         if caster and PS.showSense then PS.showSense(caster, data.heavy == true) end
         if caster and caster:isLocalPlayer() and SF.sense then
             local tracking = math.max(1, perkLevel(caster, Perks and Perks.Tracking))
-            local ms = PS.power("SenseSeconds") * 1000 * tracking * (data.heavy and 2 or 1)
-            local n = SF.sense(caster, PS.power("SenseRadius"), ms, PS.MIND_COLOUR)
+            local ms = PS.power("SenseSeconds") * 1000 * tracking * (data.heavy and 2 or 1) * PS.castPower(data)
+            local n = SF.sense(caster, PS.senseRadius(caster), ms, PS.MIND_COLOUR)
             log("power_sense", { count = n, tracking = tracking, ms = ms })
         end
     end,
@@ -340,7 +576,7 @@ PS.registerPower{
 
 -- Storm -------------------------------------------------------------------------------------------------------------
 
-PS.STORM_MAX = 6 -- the effect carries each link's point (two numbers each), within its 16 values
+PS.STORM_MAX = 8 -- the effect carries each link's point (two numbers each), within its 32 values
 
 -- The chain: the first zombie or NPC (never a player), then the nearest not yet struck within StormArc tiles of the
 -- last, in sight of it, until StormTargets.
@@ -370,9 +606,9 @@ PS.registerPower{
     end,
     server = function(caster, target, point, data)
         if not reachable(caster, target, PS.power("StormRange") + 1) then return false end
-        local count = PS.power("StormTargets") + (data.heavy and 2 or 0)
+        local count = PS.power("StormTargets") + (data.heavy and 2 or 0) + SF.getAbilityStat(caster, PS.STORM_ID, "chain")
         local chain = PS.stormChain(caster, target, count)
-        local scale = data.heavy and 1.5 or 1
+        local scale = (data.heavy and 1.5 or 1) * PS.castPower(data)
         for i, c in ipairs(chain) do
             data["c" .. i .. "x"], data["c" .. i .. "y"] = c:getX(), c:getY()
             SF.damageCharacter(caster, c, PS.power("StormDamage") * scale, PS.power("StormNpcDamage") / 100 * scale)
@@ -391,7 +627,7 @@ PS.registerPower{
             if x and y then points[#points + 1] = { x, y } end
         end
         if PS.showStorm then PS.showStorm(points, caster:getZ()) end
-        caster:getEmitter():playSound(PS.hitSound("Gritty", 130))
+        PS.playSoundAt(caster, PS.hitSound("Gritty", 130))
     end,
 }
 
@@ -411,13 +647,13 @@ PS.registerPower{
                 and reachable(caster, target, PS.power("DrainRange") + 1)) then
             return false
         end
-        local share = PS.power("DrainShare") / 100 * (data.heavy and 5 / 3 or 1)
+        local share = PS.power("DrainShare") / 100 * (data.heavy and 5 / 3 or 1) * PS.castPower(data)
         local ok, result = SF.damageNpc(target, caster, share)
         if not ok then return false end
         for k, v in pairs(type(result) == "table" and result or {}) do
             if type(v) ~= "table" then data["d_" .. k] = v end
         end
-        data.heal = PS.power("DrainHeal") * (data.heavy and 5 / 3 or 1)
+        data.heal = PS.power("DrainHeal") * (data.heavy and 5 / 3 or 1) * PS.castPower(data)
         log("power_drain", { share = string.format("%.2f", share), npc = SF.npcKind(target) })
     end,
     show = function(caster, target, point, data)
@@ -450,30 +686,33 @@ PS.registerPower{
             { except = caster, players = false, mindful = true, wants = SF.isNpc })
         local n = 0
         for _, c in ipairs(list) do
-            if SF.applyStatus(c, "fleeing", PS.power("FearSeconds") * 1000 * k, caster) then n = n + 1 end
+            if SF.applyStatus(c, "fleeing", PS.power("FearSeconds") * 1000 * k * PS.castPower(data), caster) then n = n + 1 end
         end
         data.count = n
         log("power_fear", { count = n, heavy = data.heavy == true })
+        if n == 0 then return SF.NO_TARGET end
     end,
     show = function(caster, target, point, data)
         local n = tonumber(data.count) or 0
         if caster and PS.showFear then
             local k = data.heavy and 1.5 or 1
             local list = n > 0 and SF.charactersInArea(caster:getX(), caster:getY(), caster:getZ(),
-                PS.power("FearRadius") * k + 1, { except = caster, players = false, mindful = true, wants = SF.isNpc }) or {}
-            PS.showFear(caster, list, PS.power("FearSeconds") * 1000 * k, data.heavy == true)
+                PS.power("FearRadius") * k + 1, { except = caster, players = false, mindful = true, wants = SF.isNpc })
+                    or {}
+            PS.showFear(caster, list, PS.power("FearSeconds") * 1000 * k * PS.castPower(data), data.heavy == true)
         end
         halo(caster, "UI_PS_Power_Fear_Done", n > 0)
-        if caster then caster:getEmitter():playSound(PS.humSound("Gritty")) end
+        if caster then PS.playSoundAt(caster, PS.humSound("Gritty")) end
     end,
 }
 
 if Events and Events.OnTick then
     Events.OnTick.Add(function()
         local now = getTimestampMs()
-        for _ in pairs(glides) do PS.glideTick(now) break end
-        for _ in pairs(rushCasts) do PS.rushTick(now) return end
-        for _ in pairs(rushBuffs) do PS.rushTick(now) break end
+        -- "Is the table non-empty?" without next(), which the game's Kahlua lacks (see tests/offline.lua).
+        for _ in pairs(glides) do PS.glideTick(now) break end -- luacheck: ignore 512
+        for _ in pairs(rushCasts) do PS.rushTick(now) return end -- luacheck: ignore 512
+        for _ in pairs(rushBuffs) do PS.rushTick(now) break end -- luacheck: ignore 512
     end)
 end
 

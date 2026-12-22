@@ -183,6 +183,104 @@ HOLOS = [
 HOLO_DIR = os.path.join(ROOT, "PhotonSword", "Contents", "mods", "PhotonSwordSF", "42", "media", "textures")
 
 
+_WHITE = (255, 255, 255, 255)
+
+
+def _draw_sign_push(g, c, my, k, sw):
+    for off in (-0.35, 0.05, 0.45):
+        x = c + off * k
+        g.line([(x - k * 0.25, my - k * 0.5), (x + k * 0.15, my), (x - k * 0.25, my + k * 0.5)],
+               fill=_WHITE, width=sw)
+
+
+def _draw_sign_pull(g, c, my, k, sw):
+    g.line([(c - k * 0.7, my), (c + k * 0.4, my)], fill=_WHITE, width=sw)
+    g.line([(c - k * 0.3, my - k * 0.4), (c - k * 0.7, my), (c - k * 0.3, my + k * 0.4)], fill=_WHITE, width=sw)
+    g.ellipse([c + k * 0.4, my - k * 0.22, c + k * 0.84, my + k * 0.22], outline=_WHITE, width=sw)
+
+
+def _draw_sign_grip(g, c, my, k, sw):
+    # An open hand's fingers closing on a point: four short arcs around a dot.
+    g.ellipse([c - k * 0.15, my - k * 0.15, c + k * 0.15, my + k * 0.15], fill=_WHITE)
+    for a0 in (200, 250, 300, 350):
+        g.arc([c - k * 0.7, my - k * 0.7, c + k * 0.7, my + k * 0.7], a0, a0 + 28, fill=_WHITE, width=sw)
+    g.arc([c - k * 0.7, my - k * 0.7, c + k * 0.7, my + k * 0.7], 60, 120, fill=_WHITE, width=sw)
+
+
+def _draw_sign_reflect(g, c, my, k, sw):
+    g.line([(c - k * 0.7, my + k * 0.5), (c, my - k * 0.2), (c + k * 0.7, my + k * 0.5)], fill=_WHITE, width=sw)
+    g.line([(c - k * 0.6, my - k * 0.6), (c + k * 0.6, my - k * 0.6)], fill=_WHITE, width=sw)
+
+
+def _draw_sign_leap(g, c, my, k, sw):
+    g.arc([c - k * 0.8, my - k * 0.6, c + k * 0.8, my + k * 0.8], 200, 340, fill=_WHITE, width=sw)
+    g.line([(c - k * 0.3, my + k * 0.75), (c + k * 0.3, my + k * 0.75)], fill=_WHITE, width=sw)
+
+
+def _draw_sign_rush(g, c, my, k, sw):
+    for dy in (-0.4, 0.0, 0.4):
+        g.line([(c - k * 0.8, my + k * dy), (c + k * 0.4, my + k * dy)], fill=_WHITE, width=sw)
+    g.line([(c + k * 0.2, my - k * 0.6), (c + k * 0.7, my), (c + k * 0.2, my + k * 0.6)], fill=_WHITE, width=sw)
+
+
+def _draw_sign_suggestion(g, c, my, k, sw):
+    g.arc([c - k * 0.8, my - k * 0.8, c + k * 0.8, my + k * 0.8], 30, 330, fill=_WHITE, width=sw)
+    g.arc([c - k * 0.4, my - k * 0.4, c + k * 0.4, my + k * 0.4], 30, 330, fill=_WHITE, width=sw)
+
+
+def _draw_sign_sense(g, c, my, k, sw):
+    g.arc([c - k * 0.9, my - k * 0.6, c + k * 0.9, my + k * 0.9], 200, 340, fill=_WHITE, width=sw)
+    g.arc([c - k * 0.9, my - k * 0.9, c + k * 0.9, my + k * 0.6], 20, 160, fill=_WHITE, width=sw)
+    g.ellipse([c - k * 0.2, my - k * 0.2, c + k * 0.2, my + k * 0.2], fill=_WHITE)
+
+
+def _draw_sign_storm(g, c, my, k, sw):
+    g.line([(c + k * 0.3, my - k * 0.9), (c - k * 0.3, my), (c + k * 0.3, my), (c - k * 0.3, my + k * 0.9)],
+           fill=_WHITE, width=sw)
+
+
+def _draw_sign_drain(g, c, my, k, sw):
+    g.polygon([(c, my - k * 0.8), (c + k * 0.5, my + k * 0.2), (c, my + k * 0.7), (c - k * 0.5, my + k * 0.2)],
+              outline=_WHITE, width=sw)
+    g.line([(c, my + k * 0.7), (c, my + k * 1.0)], fill=_WHITE, width=sw)
+
+
+def _draw_sign_fear(g, c, my, k, sw):
+    g.arc([c - k * 0.7, my - k * 0.7, c + k * 0.7, my + k * 0.7], 0, 360, fill=_WHITE, width=sw)
+    g.ellipse([c - k * 0.35, my - k * 0.3, c - k * 0.1, my - k * 0.05], fill=_WHITE)
+    g.ellipse([c + k * 0.1, my - k * 0.3, c + k * 0.35, my - k * 0.05], fill=_WHITE)
+    g.ellipse([c - k * 0.15, my + k * 0.15, c + k * 0.15, my + k * 0.45], outline=_WHITE, width=int(sw * 0.7))
+
+
+def _draw_sign_meditate(g, c, my, k, sw):
+    # A still flame over a level line.
+    g.line([(c - k * 0.7, my + k * 0.6), (c + k * 0.7, my + k * 0.6)], fill=_WHITE, width=sw)
+    g.polygon([(c, my - k * 0.75), (c + k * 0.3, my), (c, my + k * 0.35), (c - k * 0.3, my)],
+              outline=_WHITE, width=sw)
+
+
+def _draw_sign_default(g, c, my, k, sw):
+    g.line([(c - k * 0.6, my + k * 0.6), (c + k * 0.6, my - k * 0.6)], fill=_WHITE, width=sw)
+    g.line([(c - k * 0.75, my + k * 0.3), (c - k * 0.3, my + k * 0.75)], fill=_WHITE, width=sw)
+    g.arc([c - k, my - k, c + k, my + k], 200, 330, fill=_WHITE, width=int(sw * 0.6))
+
+
+_HOLO_SIGN_DRAWERS = {
+    "push": _draw_sign_push,
+    "pull": _draw_sign_pull,
+    "grip": _draw_sign_grip,
+    "reflect": _draw_sign_reflect,
+    "leap": _draw_sign_leap,
+    "rush": _draw_sign_rush,
+    "suggestion": _draw_sign_suggestion,
+    "sense": _draw_sign_sense,
+    "storm": _draw_sign_storm,
+    "drain": _draw_sign_drain,
+    "fear": _draw_sign_fear,
+    "meditate": _draw_sign_meditate,
+}
+
+
 def holo_icon(color, sign):
     s = 32 * 8
     c = s / 2
@@ -193,7 +291,9 @@ def holo_icon(color, sign):
     right = [top[2], top[1], (c + r * 0.87, c + r - h), (c, c + r)]
     img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    shade = lambda k, a: tuple(int(v * k) for v in color) + (a,)
+    def shade(k, a):
+        return tuple(int(v * k) for v in color) + (a,)
+
     d.polygon(left, fill=shade(0.45, 150))
     d.polygon(right, fill=shade(0.3, 150))
     d.polygon(top, fill=shade(0.7, 170))
@@ -204,59 +304,8 @@ def holo_icon(color, sign):
     sign_layer = Image.new("RGBA", (s, s), (0, 0, 0, 0))
     g = ImageDraw.Draw(sign_layer)
     my, k = c + r * 0.18, r * 0.42
-    white = (255, 255, 255, 255)
     sw = int(s * 0.035)
-    if sign == "push":
-        for off in (-0.35, 0.05, 0.45):
-            x = c + off * k
-            g.line([(x - k * 0.25, my - k * 0.5), (x + k * 0.15, my), (x - k * 0.25, my + k * 0.5)], fill=white, width=sw)
-    elif sign == "pull":
-        g.line([(c - k * 0.7, my), (c + k * 0.4, my)], fill=white, width=sw)
-        g.line([(c - k * 0.3, my - k * 0.4), (c - k * 0.7, my), (c - k * 0.3, my + k * 0.4)], fill=white, width=sw)
-        g.ellipse([c + k * 0.4, my - k * 0.22, c + k * 0.84, my + k * 0.22], outline=white, width=sw)
-    elif sign == "grip":
-        # An open hand's fingers closing on a point: four short arcs around a dot.
-        g.ellipse([c - k * 0.15, my - k * 0.15, c + k * 0.15, my + k * 0.15], fill=white)
-        for a0 in (200, 250, 300, 350):
-            g.arc([c - k * 0.7, my - k * 0.7, c + k * 0.7, my + k * 0.7], a0, a0 + 28, fill=white, width=sw)
-        g.arc([c - k * 0.7, my - k * 0.7, c + k * 0.7, my + k * 0.7], 60, 120, fill=white, width=sw)
-    elif sign == "reflect":
-        g.line([(c - k * 0.7, my + k * 0.5), (c, my - k * 0.2), (c + k * 0.7, my + k * 0.5)], fill=white, width=sw)
-        g.line([(c - k * 0.6, my - k * 0.6), (c + k * 0.6, my - k * 0.6)], fill=white, width=sw)
-    elif sign == "leap":
-        g.arc([c - k * 0.8, my - k * 0.6, c + k * 0.8, my + k * 0.8], 200, 340, fill=white, width=sw)
-        g.line([(c - k * 0.3, my + k * 0.75), (c + k * 0.3, my + k * 0.75)], fill=white, width=sw)
-    elif sign == "rush":
-        for dy in (-0.4, 0.0, 0.4):
-            g.line([(c - k * 0.8, my + k * dy), (c + k * 0.4, my + k * dy)], fill=white, width=sw)
-        g.line([(c + k * 0.2, my - k * 0.6), (c + k * 0.7, my), (c + k * 0.2, my + k * 0.6)], fill=white, width=sw)
-    elif sign == "suggestion":
-        g.arc([c - k * 0.8, my - k * 0.8, c + k * 0.8, my + k * 0.8], 30, 330, fill=white, width=sw)
-        g.arc([c - k * 0.4, my - k * 0.4, c + k * 0.4, my + k * 0.4], 30, 330, fill=white, width=sw)
-    elif sign == "sense":
-        g.arc([c - k * 0.9, my - k * 0.6, c + k * 0.9, my + k * 0.9], 200, 340, fill=white, width=sw)
-        g.arc([c - k * 0.9, my - k * 0.9, c + k * 0.9, my + k * 0.6], 20, 160, fill=white, width=sw)
-        g.ellipse([c - k * 0.2, my - k * 0.2, c + k * 0.2, my + k * 0.2], fill=white)
-    elif sign == "storm":
-        g.line([(c + k * 0.3, my - k * 0.9), (c - k * 0.3, my), (c + k * 0.3, my), (c - k * 0.3, my + k * 0.9)],
-               fill=white, width=sw)
-    elif sign == "drain":
-        g.polygon([(c, my - k * 0.8), (c + k * 0.5, my + k * 0.2), (c, my + k * 0.7), (c - k * 0.5, my + k * 0.2)],
-                  outline=white, width=sw)
-        g.line([(c, my + k * 0.7), (c, my + k * 1.0)], fill=white, width=sw)
-    elif sign == "fear":
-        g.arc([c - k * 0.7, my - k * 0.7, c + k * 0.7, my + k * 0.7], 0, 360, fill=white, width=sw)
-        g.ellipse([c - k * 0.35, my - k * 0.3, c - k * 0.1, my - k * 0.05], fill=white)
-        g.ellipse([c + k * 0.1, my - k * 0.3, c + k * 0.35, my - k * 0.05], fill=white)
-        g.ellipse([c - k * 0.15, my + k * 0.15, c + k * 0.15, my + k * 0.45], outline=white, width=int(sw * 0.7))
-    elif sign == "meditate":
-        # A still flame over a level line.
-        g.line([(c - k * 0.7, my + k * 0.6), (c + k * 0.7, my + k * 0.6)], fill=white, width=sw)
-        g.polygon([(c, my - k * 0.75), (c + k * 0.3, my), (c, my + k * 0.35), (c - k * 0.3, my)], outline=white, width=sw)
-    else:
-        g.line([(c - k * 0.6, my + k * 0.6), (c + k * 0.6, my - k * 0.6)], fill=white, width=sw)
-        g.line([(c - k * 0.75, my + k * 0.3), (c - k * 0.3, my + k * 0.75)], fill=white, width=sw)
-        g.arc([c - k, my - k, c + k, my + k], 200, 330, fill=white, width=int(sw * 0.6))
+    _HOLO_SIGN_DRAWERS.get(sign, _draw_sign_default)(g, c, my, k, sw)
     halo = sign_layer.filter(ImageFilter.GaussianBlur(s * 0.03))
     tint = Image.new("RGBA", (s, s), color + (255,))
     glow = Image.composite(tint, Image.new("RGBA", (s, s), (0, 0, 0, 0)), halo.split()[3])

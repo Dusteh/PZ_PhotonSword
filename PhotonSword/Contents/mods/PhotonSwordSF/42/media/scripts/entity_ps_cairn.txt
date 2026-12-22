@@ -1,0 +1,49 @@
+/* Photon Sword's Meditation Cairn: a one-tile stack of stones with a Photon crystal on top (tile ps_cairn_01_0, made
+   by tools/make_cairn_pack.py). Rituals are performed beside it (lua/shared/PhotonSword/PS_Rituals.lua), and most
+   use it up. PSCairn.OnCreate tags it as the ritual site. */
+module Base
+{
+    xuiSkin default
+    {
+        entity ES_PS_MeditationCairn
+        {
+            LuaWindowClass = ISEntityWindow,
+            DisplayName = PS_MeditationCairn,
+            Icon = Build_PS_MeditationCairn,
+        }
+    }
+
+    entity PS_MeditationCairn
+    {
+        component UiConfig
+        {
+            xuiSkin = default,
+            entityStyle = ES_PS_MeditationCairn,
+            uiEnabled = false,
+        }
+        component SpriteConfig
+        {
+            isThumpable = false,
+            OnCreate = PSCairn.OnCreate,
+            face S
+            {
+                layer
+                {
+                    row = ps_cairn_01_0,
+                }
+            }
+        }
+        component CraftRecipe
+        {
+            timedAction = BuildCairn,
+            time = 300,
+            category = Mystic,
+            Tooltip = Tooltip_PS_MeditationCairn,
+            inputs
+            {
+                item 5 [Base.Stone2],
+                item 1 [Base.Candle],
+            }
+        }
+    }
+}

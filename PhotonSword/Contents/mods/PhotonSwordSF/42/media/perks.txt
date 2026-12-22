@@ -1,0 +1,37 @@
+VERSION = 1,
+
+/* Force Mastery, Photon Sword's own skill (lua/shared/PhotonSword/PS_Mastery.lua), under a heading of its own
+   in the Skills panel. The game multiplies these by 1.5. */
+perk PhotonSword
+{
+	parent = None,
+	translation = PhotonSword,
+	passive = false,
+	xp1 = 0,
+	xp2 = 0,
+	xp3 = 0,
+	xp4 = 0,
+	xp5 = 0,
+	xp6 = 0,
+	xp7 = 0,
+	xp8 = 0,
+	xp9 = 0,
+	xp10 = 0,
+}
+
+perk PhotonMastery
+{
+	parent = PhotonSword,
+	translation = PhotonMastery,
+	passive = false,
+	xp1 = 50,
+	xp2 = 100,
+	xp3 = 150,
+	xp4 = 250,
+	xp5 = 400,
+	xp6 = 600,
+	xp7 = 800,
+	xp8 = 1000,
+	xp9 = 1200,
+	xp10 = 1500,
+}

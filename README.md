@@ -92,8 +92,11 @@ reads mods only at startup.
 
 ## Current status
 
-Status (2026-11-27): the sword, its NPC support and the thirteen photon powers are built, and the in-game suites
-pass (`SFDevKit.testAll()`: 55 passed, 0 failed; see In-game tests). Still open: Echoes of Humanity's survivor
+Status (2026-12-17): the sword, its NPC support and the twelve photon powers are built, and the in-game suites
+passed on 2026-11-27 (`SFDevKit.testAll()`: 55 passed, 0 failed; see In-game tests). Since then: Force Mastery (the
+mod's own skill) and Heavy Grip's gravity well (2026-12-13/14), dismemberment through Style Framework's bisection
+(2026-12-13), powers aimed across floors (2026-12-15), and kill credit and shove-proof cutting (2026-12-16); each
+below. Still open: Echoes of Humanity's survivor
 parry is off (`PS.SURVIVOR_PARRY`), the A-Life duel test is left out of `testAll` (A-Life's NPCs don't hold their
 swords in a duel, an A-Life issue), and the new Workshop items and the originals' deprecation uploads are still to
 do. Prepared for multiplayer but untested.
@@ -111,24 +114,19 @@ do. Prepared for multiplayer but untested.
   also takes modded ones; vanilla's Make Improvised Flashlight makes one) with its battery
   removed (`IsEmpty`, so no charge is lost), a metal pipe, an amplifier, 2 electronics scrap, 2
   electric wire, screws, and 2 duct tape, using a screwdriver, pliers, and snips or a metal saw.
-- **Loot** (`server/PhotonSword/PS_Distributions.lua`): hilts (without a battery) are added to
-  `MedievalWeaponsJapan`, `MeleeWeapons_Late`, and `CrateRandomJunk`, and each crystal color to
-  those and `JewelryGems`. A hilt found in a freshly filled container (`OnFillContainer`, on the
-  server or in single player) holds a crystal of a random color at the Hilt Crystal Chance
+- **Loot** (`server/PhotonSword/PS_Distributions.lua`): hilts (without a battery) are ultra-rare in pawn shops
+  and high-tech places: laboratories, university science storage, army electronics storage, the radio factory and
+  electronics stores (`PS.HILT_LOOT`; in game: `PSTest.run("hilt loot")`). A hilt found in a freshly filled container (`OnFillContainer`, on the
+  server or in single player) holds a plain crystal of a random color at the Hilt Crystal Chance
   sandbox option (25%); the rest come empty.
-- **Foraging** (`shared/PhotonSword/PS_Foraging.lua`): loose crystals of every color can be found
-  in search mode under the vanilla Stones category (Foraging 2+). Each color weighs 0.1 in the wild
-  (0.05 in towns and trailer parks) against stones' 1–5, so all eight together are rarer than a
-  Limestone. Snow cuts the chance like it does for stones.
+- **Loose crystals**, in loot and by foraging, are Artifact Parts' (its README, "Finding them").
 - **Mod options** (Options > Mods > Photon Sword, `client/PhotonSword/PS_Options.lua`),
   per-player client settings:
   - Hotkeys: Ignite / Extinguish (default `Z`, the sword in your hands; it steps aside while aiming, where
     Style Framework's dodge takes Z, since 2026-11-27), Swap
     Battery (default `R`, ignored while R would reload, sharpen, or rotate a placement), Toggle
     Cutting (default `X`), and Extinguish When Holstered.
-  - Visuals: blade light on/off and radius, Default Two-Handed Animations (off; the
-    game's two-handed animations in place of the stance, for every player this client sees), and
-    the ready stance's Beckon Chance (10%).
+  - Visuals: blade light on/off and radius, and the ready stance's Beckon Chance (10%).
   - Sound: hum volume, and tone and pitch for the hum, swing, and hit.
   - Deflect: Show Deflect Text and Deflect Spark Sound.
   - Notifications: the low-power warning threshold.
@@ -166,7 +164,16 @@ do. Prepared for multiplayer but untested.
   (`IsoThumpable`) follows Destroy Player-Built Objects. Cut Effect: Set on Fire lights the far side of an edge or
   the square in front, never the player's own. Other players' safehouses are never cut, and Style Framework's
   effects allow at most 8 per 250 ms per player. (Until 2026-11-25 cutting had its own Toggle Cutting hotkey and
-  `cut` command; both are gone.)
+  `cut` command; both are gone.) A shove never cuts (2026-12-16): the cut listens through Style Framework's
+  `SF.registerSwing`, which tells shoves (Space, Push Vehicle's push) from swings; in game `PSTest` "a shove cuts
+  nothing".
+- **Dismemberment** (`shared/PhotonSword/PS_Style.lua`, on Style Framework's bisection, `SF.registerBisection`;
+  2026-12-13): a hit of the ignited blade (at least 0.25 damage) may sever, cauterized, with an ember glow: a 55% base
+  chance, scaled per move (`moveCuts`): the diagonal cuts favour an arm (x1.4), the horizontal sweep the waist (x1.5),
+  the heavy cleave the waist (x2), the heavy slam the head (x1.6), and the thrust never cuts. A zombie halved at the
+  waist leaves its legs to topple and may crawl on (65%); a severed head may live on, snapping, until finished. The
+  chances, survival, living heads and lethal cuts on NPCs are Style Framework's sandbox options (Bisection Chance
+  Multiplier, Bisected Crawler Survival Chance, Living Severed Head Chance, Allow Lethal Bisection on NPCs).
 - **No blood**: `shared/PhotonSword/PS_NoBlood.lua` resets a held ignited blade's blood level to 0
   on each player update, since vanilla bloodies any weapon that hits and has no script switch.
 - **Sound** (`media/scripts/sounds_photonsword.txt`): ignite, extinguish, three swing variants, two
@@ -179,17 +186,18 @@ do. Prepared for multiplayer but untested.
   instead of editing the script by hand.
 - **Models and icons** (`models_X/weapons/`, `textures/`, `scripts/models_photonsword.txt`): a hilt
   model and a hilt-plus-blade model, a blade texture per palette color, one 32x32 hilt icon
-  shared by both items (so the icon doesn't change on ignite), and a crystal icon per color, all
+  shared by both items (so the icon doesn't change on ignite), all
   generated by `tools/gen_models.py` (numpy + Pillow; `--preview DIR` also writes OBJs for
   Blender). The meshes copy vanilla Katana's orientation and attachment points.
-- **Blade color**: comes from the photon crystal fitted in the hilt (eight palette colors). A
+- **Blade color**: comes from the photon crystal fitted in the hilt (eight plain colors, and Artifact Parts' seven
+  crystals with effects, which also work through the blade's hits). A
   crystal is a vanilla weapon part (`ItemType = base:weaponpart`) in its own `PartType = Crystal`
   slot, `MountOn` the hilt, so the game's own Add / Remove Weapon Upgrade menu fits and removes
   it, as it does a gun's scope, and mods that extend that menu (attachment UIs) handle crystals
   too. `PS.getCrystal` reads it with `getWeaponPart("Crystal")`; `PS.swap` moves the part between
   hilt and blade, and it sets the blade's model and light. A hilt with no crystal won't ignite
   (the Ignite option is greyed out, and the hotkey says "No crystal"), and the crystal's
-  `CanDetach` (`PS.crystalCanDetach`) keeps it in a lit blade. Crystals carry no stat modifiers.
+  `CanDetach` (Artifact Parts' `AP.canDetach`) keeps it in a lit blade. The plain crystals carry no stat modifiers.
   NPC blades get a crystal of their color from `PS.issueNpcBlade` (`PS.fitCrystal`), which stays
   in the hilt a player takes from them; a debug-spawned blade with none glows in the default Blue.
   **Migration**: blade color used to be a per-player Blade Color mod option. Vanilla keeps the
@@ -198,30 +206,37 @@ do. Prepared for multiplayer but untested.
   (`getHoursSurvived() > 0`) loads without the `PS_crystalGiven` mark, and asks the server
   (`migrateCrystal`; directly in single player) to give one crystal of that color
   (`server/PhotonSword/PS_Migration.lua`), once per character. New characters are just marked.
-  Adding a color means adding it to `PALETTE` in `gen_models.py`, `PS.BLADE_COLORS`/`PS.COLORS`
-  in `PS_Core.lua`, and a `PhotonCrystal_<Color>` item (with its `ItemName` translation).
-- **Stance** (`client/PhotonSword/PS_Stance.lua`, `media/AnimSets/player/*/PS_*.xml`,
-  `common/media/anims_X/PS/`): an ignited sword in hand (it rests in the main hand, its rest pose `photonsword.rest` playing `PS_Rest`, and sneaking its sneak pose `photonsword.sneak` playing `PS_RestSneak`, through Style Framework, which moves it to both
-  hands to aim, swing two-handed or guard) gets the mod's own idle, walk,
-  and aim animations, over vanilla's two-handed ones. They read only the mod's variables
-  (`PSHolding`, `PSGuard`, `PSBeckon`, `PSParry`, `PSHiltBeckon`, `PSWalking`, `PSFemale`), set for local players
-  every update and for remote ones every few ticks. Another mod whose own animation takes the sword
-  over adds a yield (`PS.addStanceYield(fn)` in `PS_Core.lua`): while `fn(playerObj)` is true the
-  stance stays out, the ready stance doesn't guard against gunfire, and running doesn't put the
-  blade out.
+  The crystal items are Artifact Parts' (`../artifact_parts`, required), under their old names
+  (`PhotonSword.PhotonCrystal_<Color>`), so saves keep theirs. Adding a color means adding it there
+  (`PALETTE` or `EFFECTS` in its `tools/gen_items.py`, and `AP_Crystals.lua`), then to the same in
+  `gen_models.py` and to `PS.BLADE_COLORS` here.
+- **Parts** (`shared/PhotonSword/PS_Parts.lua`): the hilt also takes Artifact Parts' Claw Mount,
+  Quick Wrap and Weighted Cap, through the same menu, drawn with the models `tools/gen_parts.py`
+  makes. They move between hilt and blade on igniting, and none goes on or comes off a lit blade.
+- **Stances** (`shared/PhotonSword/PS_Style.lua`, `media/AnimSets/player/*/PS*.xml`, `common/media/anims_X/PS/`): how
+  an ignited sword is held is the player's pick in Style Framework's Styles tab, per section: Resting
+  (`photonsword.rest`), Sneak (`photonsword.sneak`), Walking (`photonsword.walk`), Sneak walking
+  (`photonsword.sneakwalk`), Aiming (`photonsword.aim`) and Guard (`photonsword.block`). None is a default: until one
+  is picked, the game's own two-handed animations play (**Stock**). Deflecting and parrying don't depend on the pose.
+  `client/PhotonSword/PS_Stance.lua` adds the parry and the beckon to the ready stance while it's the aim pose shown
+  (`SFAimPose`, relayed), through the mod's variables (`PSBeckon`, `PSParry`, `PSHiltBeckon`, `PSWalking`), set for
+  local players every update and for remote ones every few ticks. Another mod whose own animation takes the sword
+  over adds a yield (`PS.addStanceYield(fn)` in `PS_Core.lua`): while `fn(playerObj)` is true every picked pose stays
+  out (`SF.addPoseBlocker`), the guard doesn't work against gunfire, and running doesn't put the blade out.
+  In game: `PSTest.run("poses")`.
 - **Guard** (Style Framework's Guard key, Tab by default, held): the guard is Photon Sword's block ability on Style
   Framework, **Photon Guard** (`photonsword_guard`, class `"block"`, `PS_Deflect.lua`): never in a slot or the
   Abilities lists, taken by the framework's guard for an ignited sword over its own block (`auto` 10) unless the
   player picked another block ability for the guard (Awakened's Ward, the framework's Block; `SFDevKit.guardAbility`
   for now, the Styles page next), in which case the sword neither deflects nor parries while that guard is up
   (`PS.guardPickedElse`). With Photon Guard the sword deflects as in the ready stance, and the
-  character holds Style Framework's guard pose for the sword standing or walking (the walk nodes play the block
+  character holds the guard pose picked for the sword standing or walking (the walk nodes play the block
   baked over the game's walk), without aiming. Photon Sword's
-  style gives the sword its center block (`photonsword.block`: `PSF_Block`, both hands on the hilt in front of the
+  style offers a center block (`photonsword.block`: `PSF_Block`, both hands on the hilt in front of the
   body and the blade straight up, `tools/anim/make_block.py`; nodes
   `AnimSets/player/idle/PSGuardPose.xml` and `PSGuardPoseWalk.xml` in the walk-speed folders, the walk clip
-  `PS_GuardWalk` by `tools/anim/make_guard_walk.py`); another pose can be picked for it on the Styles page.
-- **Ready stance**: aiming with the ignited sword (standing or strafing) plays `PS_Ready`, a relaxed two-handed ready guard after Obi-Wan Kenobi's: a wide
+  `PS_GuardWalk` by `tools/anim/make_guard_walk.py`).
+- **Ready stance** (`photonsword.aim`): aiming with it picked (standing or strafing) plays `PS_Ready`, a relaxed two-handed ready guard: a wide
   stance on bent knees, left foot forward, shoulders square; both fists on the hilt low, the pommel a few inches in front of the sword hip (the sword,
   back hand at the bottom toward the pommel, its elbow out to the side, the off, fore hand above it,
   its forearm across the stomach), the arms untwisted and clear of the body, and the blade pointing
@@ -246,7 +261,7 @@ do. Prepared for multiplayer but untested.
   Walking in it plays `PS_ReadyWalk`: vanilla's aiming walk tips the pelvis forward, which pitched
   the stance's upper body to about 20 degrees, so the walking copy leans it back by a quarter.
 - **High guard** (`PS_Guard`, not played or shipped; the aim stance before `PS_Ready`, kept in `tools/anim/make_guard.py` to switch back
-  to in `tools/gen_animsets.py`): a one-handed high guard after Obi-Wan Kenobi's: side-on, the off shoulder
+  to in `tools/gen_animsets.py`): a one-handed high guard: side-on, the off shoulder
   leading; the sword arm's upper arm level with the shoulders, reaching forward and out, the
   forearm carrying on forward and up from an elbow bent about 30 degrees to a fist at eye height
   ahead of the face, the palm turned out and down, and the blade held level above the shoulders,
@@ -254,18 +269,15 @@ do. Prepared for multiplayer but untested.
   off side. The off arm reaches ahead toward the target,
   elbow relaxed, palm up, beckoning (the fingers curl in twice, then rest open, over each
   2.6-second breath).
-- **Aiming stance**: registered with Style Framework as `photonsword.aim` (`PS_Ready` / `PS_ReadyWalk`, via
-  `PS_Style.lua` and `PS_Stance.lua`), so it appears in the Styles tab's **Aiming Stance** section and plays cleanly
-  through Style Framework (`SFAimPose`, priority 85 with `SFDodging = false` so standing Dodge is never blocked).
-- **Rest stance**: not aiming, with the ignited sword, the player holds it in the sword
+- **Rest stance**: not aiming, with these picked, the player holds the ignited sword in the sword
   hand only, the blade angled low (down, forward, and out from the leg) and the off hand free.
   Standing and sneaking idles (`PS_Rest`, `PS_RestSneak`) breathe like the guard, with the off
   hand relaxed at the side. Walking and sneak walking (`PS_Walk*`, `PS_WalkSneak*`) are vanilla's
-  one-handed walks, the off arm swinging, with the sword wrist holding the blade low. They're
-  `idle` and `movement` nodes on `PSHolding` that outrank vanilla's two-handed ones, and the walks
-  keep vanilla's speed and limp blending and footsteps. Turning in place plays vanilla's turn on
-  the legs under the rest. The low sneak against a wall and walking in trees keep vanilla's
-  two-handed animations.
+  one-handed walks, the off arm swinging, with the sword wrist holding the blade low
+  (`movement/PS_walk.xml`, `PS_walkSneak.xml`, `tools/gen_animsets.py`); they keep vanilla's speed
+  and limp blending and footsteps. Turning in place plays vanilla's turn on the legs under the
+  rest. The low crouch beside a wall or low furniture has its own clips (`PS_RestSneakLow`,
+  `PS_WalkSneakLow*`), so the pose stays as you move about a room. Walking in trees keeps vanilla's.
 - **Running and sprinting** (`client/PhotonSword/PS_RunExtinguish.lua`): starting to run or
   sprint with a lit photon sword extinguishes it through the toggle action, so the run plays
   vanilla's one-handed run with the hilt; when the run ends the blade relights in its color. A
@@ -275,6 +287,23 @@ do. Prepared for multiplayer but untested.
   so its glow and hum don't give the player away, and it relights when they aim or stop sneaking.
   The Extinguish While Sneaking sandbox option (on) turns it off; with it off, the lit blade sneaks
   in its sneak pose (`photonsword.sneak`). `PS.toggleTrace = true` logs each automatic toggle.
+- **The Monastic Shrine in use** (`client/PhotonSword/PS_ShrineShow.lua`): blades of light ignite one by one in a circle
+  round whoever is at it, with rings rising through them, and flare up when the action lands. Everyone near sees it.
+- **Rituals** (`shared/PhotonSword/PS_Rituals.lua`, `scripts/entity_ps_cairn.txt`, on Style Framework's ritual core):
+  - **The Meditation Cairn** is a one-tile buildable (Build menu, Mystic: 5 stones and a candle; tile
+    `ps_cairn_01_0` from `tools/make_cairn_pack.py`). Press E beside it, or right-click it, to pick a rite. Everyday
+    rites use it up: Stillness of Mind (Force Mastery 1, a candle: stress and panic clear, and Meditate, Sense and
+    Suggestion come back 20% sooner for 6 h), Breath of Endurance (1, a candle: 1% endurance a minute for 4 h), Cell
+    Attunement (1, a battery: the blade drains 40% slower for 8 h), Blade Communion (2, a Photon crystal kept and a
+    candle: the guard deflects 10% more for 6 h), Heightened Sense (2, a candle: Sense reaches 50% further for 6 h),
+    and Inner Storm (4, a Photon crystal kept and a candle: Storm leaps to 2 more targets, 15% harder, for 4 h).
+  - **The Monastic Shrine** keeps everything it did. Its window adds **Rare rites**, which never use it up: Resonant
+    Focus (Force Mastery 3, a Photon crystal spent: double Force Mastery XP for 4 h), Calm of Ages (5, 3 candles: no
+    stress or panic for a day, and every power comes back 15% sooner), Sanctuary of Stillness (4, 2 candles and 4
+    stones: the dead keep 25 tiles off the shrine for 2 days), and Far Sense (4, a Photon crystal kept and 2 candles:
+    the map within 250 tiles is known). Each rite has its own cooldown (12 h everyday, 72 h rare).
+  - Sandbox options (section Rituals): RitualEnduranceRegen, RitualSanctuaryRadius, RitualSanctuaryHours,
+    RitualFarSenseRadius. Prepared for multiplayer but untested.
 - **Photon powers** (`shared/PhotonSword/PS_Powers.lua`, `shared/PhotonSword/PS_PowersMore.lua`,
   `shared/PhotonSword/PS_PowerMoves.lua`, `client/PhotonSword/PS_PowerShow.lua`): Style Framework abilities in their
   own group ("Photon Sword: Powers" in the Abilities picker), slotted and cast like any other, costing endurance only.
@@ -301,13 +330,20 @@ do. Prepared for multiplayer but untested.
     and re-equips on return; walls stop it. Heavy: half as hard again, through up to three. It wears as a hit would.
     10% endurance, 6 s.
   - **Grip** (channelled: Style Framework's `SF_Channels.lua`): locks onto the zombie or NPC under the cursor (with
-    near-point and 65° forward-cone fallback via `PS.findGripTarget`, 6 tiles, in sight), lifts and chokes them
+    near-point and 65° forward-cone fallback via `PS.findGripTarget`, 12 tiles (`GripRange`), in sight), lifts and chokes them
     (`PSGripped = true` → `PS_ForceChoked` at priority 300 / condition priority 280 across player and all zombie/A-Life
     shell states) and holds them in place (`frozen`) for as long as you keep it up: 5% endurance to take hold, 6% a
     second after, 8 s at most. An NPC is choked too (4% of its health a second, `SF.damageNpc`, each mod's way, shown
     on every client); a zombie, which doesn't breathe, is only held. It ends when you use it again, move, run out of
-    endurance, or it leaves your reach or sight. Heavy: chokes twice as hard, 9% a second, and throws it 3 tiles and
-    knocks it down when you let go. 15 s.
+    endurance, or it leaves your reach or sight. 15 s.
+    **Heavy Grip** (since 2026-12-14) is an area: aimed at a point (no target needed), it takes every zombie and NPC
+    within `GripHeavyRadius` (2 tiles, plus `GripHeavyRadiusPerLevel` 0.35 a Force Mastery level) of it, up to
+    `GripHeavyMaxTargets` (6, one more every two levels), and pulls in any that wander in while it lasts (`PS.gripTargetsInArea`).
+    They float, drawn inward like a black hole (smoky grey and black wisps), NPCs choked twice as hard, at 1.5 times the
+    endurance a second. Let go and they slam together at the centre: knocked down, hurt by the collision (more with
+    more bodies and with Force Mastery), with an implosion. A single body is thrown 3 tiles and knocked down instead.
+    Zombies the slam kills count as the caster's kills, and its hits towards the sword as favourite weapon
+    (`SF.killCharacter`, `SF.creditHit`, 2026-12-16).
   - **Meditate** (channelled): standing still, holds the meditation pose until the channel ends, easing stress, panic
     and unhappiness (2% of each a second) and restoring endurance (1% a second), up to 60 s. Free. A zombie or a
     fighting NPC within 5 tiles in sight won't let it begin and breaks it. 30 s.
@@ -331,11 +367,31 @@ do. Prepared for multiplayer but untested.
       you 15 health (heavy 25 and 25).
     - **Fear** (mind): every NPC within 6 tiles in sight flees you for 8 s (Style Framework's `fleeing`: A-Life NPCs
       play their native `surrender` animation; EoH NPCs play `PS_ForceCower`).
+  - **Growing** (`shared/PhotonSword/PS_Tracks.lua`, on Style Framework's
+    [progression](../style_framework/docs/abilities.md#progression-and-enhancements)): four tracks, named as Artifact Parts' crystals are. Force (Push,
+    Pull, Grip, Leap, Rush), Umbral (Meditate, Sense, Suggestion) and Storm (Storm, Drain, Fear) grow 1 to 3
+    points a use; The Blade grows with each swing of an ignited sword that hits, and 2 with a Blade Throw that does.
+    Only a use that affects someone or something counts (Meditate after 5 seconds of it, Rush once its casting is done).
+    Points never teach a power (its holo does); they open enhancement slots at 25, 75 and 150 (The Blade at 100, 300 and 700): Steady Breath, Quick Focus and Deep Focus (a quarter less endurance, a quarter
+    sooner, a quarter more) for the powers, Forked Storm (two more targets), and for the blade Through Throw (one more
+    body), Steady Guard (10 points likelier to deflect a bullet) and Thrifty Cell (a quarter less battery drain). The
+    player sees and equips them in the Styles tab, under Progress. Prepared for multiplayer but untested.
+  - **Force Mastery** (`shared/PhotonSword/PS_Mastery.lua`, 2026-12-13): the mod's own skill, 0 to 10, in the
+    Skills panel (perk `PhotonMastery`), on Style Framework's `SF.registerMastery`, as Awakened's Magick. It grows with
+    each power that affects something (as much as the power gives its track) and each strike of an ignited blade
+    (`MasteryXpRate`, 100%). Each level makes the powers 10% stronger (`MasteryPower`) and reach 4% farther
+    (`MasteryReach`), multiplied with tracks and enhancements, and widens Heavy Grip. The level also counts as the
+    blade's skill (`SF.addItemSkill`). The player can dial their own level down with Style Framework's Power Level slider
+    in the ability picker. NPCs have none. `PS.masteryLevel`, `PS.mastery(character, "power"|"reach")`.
+  - **Across floors** (2026-12-15, Style Framework's multi-floor aiming, `SF.MAX_FLOOR_REACH` = 3): Push, Pull and
+    Grip take targets up to three floors above or below, Blade Throw flies to them, and a heavy Leap lands up to three
+    floors up or down (`SF.crossFloorAim`, checked again on the server). Leap crosses roof and floor gaps and stays aloft
+    over open air on its way (`SF.reachPoint`'s `gap`).
   - In game: `PSTest.run("powers")`; `PSDevKit.holos()` gives a holo of each, `PSDevKit.learnPowers()` learns them
     all, `PSDevKit.spawnNpc()` brings a friendly A-Life NPC, `PSDevKit.setup()` learns them all and lowers your
     health (for Drain), spawning an NPC if none is near. `SFDevKit.testAll()` (Style Framework's dev kit) runs these
     tests and Awakened's, then the setups. The power tests want open ground ahead, and the NPC ones the nearest
-    NPC in sight (they skip, saying so, otherwise). Offline: `lua5.1 tests/offline.lua` (223 checks).
+    NPC in sight (they skip, saying so, otherwise). Offline: `lua5.1 tests/offline.lua`, `tests/test_parts.lua` and `tests/test_shrine_show.lua`.
 - **Deflecting bullets** (`shared/PhotonSword/PS_Deflect.lua`, `client/PhotonSword/PS_DeflectShow.lua`):
   with the guard up (the ready stance: aiming the ignited sword in both hands) and the shooter in
   front of it (within about 75 degrees either side), a bullet has a chance to be turned back on
@@ -400,9 +456,28 @@ do. Prepared for multiplayer but untested.
   player who equips an ignited blade showing another model gets its lit one back (`PS.catchUpHeldModel`,
   `shared/PhotonSword/PS_BladeModel.lua`, on `OnEquipPrimary`). `PS_PowerDrain.lua` fits a 20-60% battery to a
   batteryless blade a player picks up.
+- **NPC Faction Apply List** (`PhotonSword.NpcApplyFactions`): soft compatibility with loaded NPC mods (Echoes of
+  Humanity, Project A-Life, Bandits, Knoxbound) through Style Framework's Sandbox Settings faction picker. Pick any
+  discovered faction from the dropdown (or remove it from the selected list) so its members always carry an ignited
+  photon sword and know 1–2 Photon Powers. To add Echoes of Humanity's special Force factions via the `+` button, use
+  `echoes:jedi` (**The Jedi**) and `echoes:sith` (**The Sith**).
 - **Dev kit**: see [Development notes](#development-notes).
 - **Sounds**: equip and unequip intentionally use vanilla Katana sounds; blade ignite, hum, swing, hit, and deflect
   use Photon Sword's custom audio. Other constants live in `shared/PhotonSword/PS_Core.lua`.
+
+## Flashing lights
+
+Flashing can cause seizures, so the effects keep to
+[MDN's advice](https://developer.mozilla.org/en-US/docs/Web/Accessibility/Guides/Seizure_disorders), through Style
+Framework's `SF_Flash.lua` (`docs/api.md` there):
+
+- At most one flash of light every half second, for all our mods together (the advice is three a second).
+- Nothing flashes in saturated red, blinks or pulses faster than three times a second, or picks its brightness at random.
+- At most five bright bands move at once.
+- Options > Mods > Style Framework > **Reduce flashing** turns flashes off, as does the game's own Disable Lightning During
+  Storms.
+
+Every new effect keeps to these: ask `SF.mayFlash()` before lighting up the view.
 
 ## Built with
 
@@ -518,7 +593,7 @@ block parry, kept for a guard parry of our own).
 Known gaps:
 
 - The stances haven't been seen in-game yet. Tune the rests and walks in `tools/anim/make_rest.py`.
-- The low sneak and walking in trees still use vanilla's two-handed carry. (Running and sprinting
+- Walking in trees still uses vanilla's two-handed carry. (Running and sprinting
   put the blade out, so they play vanilla's one-handed run with the hilt.)
 - While turning in place the hilt drifts up to about 5 cm from the hand (the weapon bone hangs
   off the root, not the hand, and the turn moves the spine under the arm), as vanilla's bat does.

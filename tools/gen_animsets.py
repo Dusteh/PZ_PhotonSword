@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Generate the Photon Sword's stance AnimSets: how a character holds an ignited photon sword.
+"""Generate the Photon Sword's own AnimSets: its walks, and what its ready stance does now and then.
 
 Every node plays this mod's own clips (common/media/anims_X/PS, authored by tools/anim/make_*.py from
-vanilla's animations) and reads only this mod's animation variables (PSHolding, PSGuard, ...), which
-client/PhotonSword/PS_Stance.lua sets. They override vanilla's two-handed idle, aim, and walks while
-an ignited sword is held in both hands.
+vanilla's animations). The walks (WALKS) are poses the player picks in Style Framework's Styles tab
+("photonsword.walk" and "photonsword.sneakwalk", PS_Style.lua): without a pick, the game's own walks play.
+The other poses' nodes are tools/gen_style_animsets.py's. The parry and the beckons (STANCES) read this mod's
+animation variables, which client/PhotonSword/PS_Stance.lua sets while the ready stance is the pose in use.
 
 Usage: gen_animsets.py   (rewrites 42/media/AnimSets/player/*/PS_*.xml, player/hitreaction's survivor parry
                           included, and zombie/*/PS_*.xml)
@@ -32,17 +33,9 @@ ZOMBIE_BUMPS = {"PS_parry": dict(bump="PSParry", clip="PS_Parry", blend="0.1", b
 SURVIVOR_OUT = OUT / "hitreaction"
 SURVIVOR_REACTIONS = {"PS_SurvivorParry": dict(reaction="PSParry", clip="PS_Parry", blend="0.08", blend_out="0.22")}
 
-# Looped stances while aiming: the ready stance (PSGuard), PS_Ready (tools/anim/make_ready.py: a
-# two-handed ready guard, the pommel by the sword hip and the blade pointing ahead toward the cursor),
-# for both sexes. PS_Guard (tools/anim/make_guard.py, a one-handed high guard with the off hand
-# beckoning) is the earlier stance, not played; set it as the guard's clip to switch back.
-# And at rest (idle, not aiming), whenever the ignited sword is held (PSHolding): PS_Rest and
-# PS_RestSneak (tools/anim/make_rest.py), blade low in the sword hand, off hand at the side. The rests
-# keep playing while turning in place: vanilla's turn only takes the legs, pelvis, and lower spine
-# (turning/turn.xml), so the sword stays in the rest above them.
+# In the ready stance (PS_Ready, the aim pose "photonsword.aim": PSAimPose.xml, which yields to these). PS_Guard
+# (tools/anim/make_guard.py, a one-handed high guard with the off hand beckoning) is an earlier stance, not played.
 STANCES = {
-    "guard": dict(variable="PSGuard", clip="PS_Ready", rank=0,
-                  conditions=[("PSBeckon", "BOOL", "false"), ("PSParry", "BOOL", "false")]),
     # The guard meeting another photon sword (PS_Parry, tools/anim/make_parry.py, one pass): played
     # for the clip's length when the ready stance blocks a photon sword's strike (PS_Stance.lua sets
     # PSParry). It outranks the beckon and snaps in (a short blend) to meet the strike.
@@ -52,51 +45,48 @@ STANCES = {
     "beckon": dict(variable="PSBeckon", clip="PS_ReadyBeckon", rank=1, looped=False,
                    conditions=[("PSWalking", "BOOL", "false"), ("PSParry", "BOOL", "false")]),
     # The same beckon while aiming an extinguished hilt (PS_AimBeckon, over vanilla's one-handed aim;
-    # PS_Stance.lua sets PSHiltBeckon). The hilt isn't two-handed, and with no lit sword PSFemale is
-    # unset, so this node takes any weapon and either sex.
-    "hiltBeckon": dict(variable="PSHiltBeckon", clip="PS_AimBeckon", rank=1, looped=False, weapon=None,
-                       unisex=True),
-    "rest": dict(variable="PSHolding", clip="PS_Rest", rank=0, conditions=[("sneaking", "BOOL", "false")]),
-    # Crouched against a wall (vanilla's low sneak) keeps vanilla's two-handed idle.
-    "restSneak": dict(variable="PSHolding", clip="PS_RestSneak", rank=0,
-                      conditions=[("sneaking", "BOOL", "true"), ("nearWallCrouching", "BOOL", "false")]),
+    # PS_Stance.lua sets PSHiltBeckon).
+    "hiltBeckon": dict(variable="PSHiltBeckon", clip="PS_AimBeckon", rank=1, looped=False),
 }
 
-# Walking with the sword at rest: this mod's walks (tools/anim/make_rest.py, vanilla's one-handed
+# Walking with the sword at rest, when picked: this mod's walks (tools/anim/make_rest.py, vanilla's one-handed
 # walks with the blade held low) over vanilla's two-handed ones (walk2handed, sneakWalk2handed),
 # blended by speed and limp as vanilla's defaultWalk and sneakWalk blend theirs. Walking in trees
-# and the low sneak keep vanilla's. Each blend: clip, x (WalkInjury), y (WalkSpeed).
+# keeps vanilla's; the low crouch by a wall or furniture has its own (walkSneakLow). They limp by themselves (limps = true where they're registered), and sit at
+# Style Framework's 105, above the start and stop steps of the mod Hardship: Inertia. Each blend: clip, x (WalkInjury), y (WalkSpeed).
 WALKS = {
-    "walk": dict(clip="PS_Walk", speed="1.04", blend_time="0.20", footstep="walk",
+    "walk": dict(clip="PS_Walk", pose=("SFWalkPose", "photonsword.walk"),
+                 speed="1.04", blend_time="0.20", footstep="walk",
                  conditions=[("sneaking", "BOOL", "false")],
                  blends=[("PS_WalkLightLimpR", 0.5, 1), ("PS_WalkLightLimpL", -0.5, 1),
                          ("PS_WalkHeavyLimpR", 1, 1), ("PS_WalkHeavyLimpL", -1, 1),
                          ("PS_Walk", 0, 1), ("PS_WalkSlow", 0, 0)],
                  triangles=[(2, 4, 6), (5, 2, 6), (6, 1, 5), (6, 3, 1)]),
-    "walkSneak": dict(clip="PS_WalkSneak", speed="sneakLimpSpeedScale", blend_time="0.50", footstep="sneak_walk",
+    "walkSneak": dict(clip="PS_WalkSneak", pose=("SFSneakWalkPose", "photonsword.sneakwalk"),
+                      speed="sneakLimpSpeedScale", blend_time="0.50", footstep="sneak_walk",
                       conditions=[("sneaking", "BOOL", "true"), ("nearWallCrouching", "BOOL", "false")],
                       blends=[("PS_WalkSneak_Slow", 0, 0), ("PS_WalkSneak", 0, 1),
                               ("PS_WalkSneak_Slow", -1, 0), ("PS_WalkSneak_Slow", 1, 0),
                               ("PS_WalkSneak_Slow", -1, 1), ("PS_WalkSneak_Slow", 1, 1)],
                       triangles=[(5, 3, 1), (2, 5, 1), (6, 2, 4), (1, 4, 2)]),
 }
-
-# Each stance per AnimSet state: condition priority, extra conditions, and bone weights
-# (aim-strafe leaves the legs to the strafe animation), and clips that replace a stance's own in that state.
-STATES = {
-    "aim": dict(priority=80, stances=["guard", "parry", "beckon", "hiltBeckon"]),
-    "strafe": dict(priority=110, stances=["guard", "parry", "beckon", "hiltBeckon"],
-                   conditions=[("PSWalking", "BOOL", "false")]),
-    # Walking in the ready stance plays PS_ReadyWalk, leaned back to offset the walk's forward-tipped pelvis.
-    # A parry while walking plays over the walk the same way, upper body only.
-    "aim-strafe": dict(priority=80, stances=["guard", "parry"], clips={"guard": "PS_ReadyWalk"},
-                       bones=[("Bip01", 0, True), ("Bip01_Spine", 1, False), ("Bip01_Spine1", 1, True),
-                              ("Bip01_Prop1", 1, None), ("Bip01_Prop2", 1, None)]),
-    # Standing at rest, over vanilla's Idle2Handed and sneakidle2handed.
-    "idle": dict(priority=80, stances=["rest", "restSneak"]),
+WALKS["walkSneakLow"] = {
+    **WALKS["walkSneak"], "clip": "PS_WalkSneakLow",
+    "conditions": [("sneaking", "BOOL", "true"), ("nearWallCrouching", "BOOL", "true")],
+    "blends": [(clip.replace("PS_WalkSneak", "PS_WalkSneakLow"), x, y) for clip, x, y in WALKS["walkSneak"]["blends"]],
 }
 
-SEXES = ("male", "female")
+# Each stance per AnimSet state: condition priority, extra conditions, and bone weights
+# (aim-strafe leaves the legs to the strafe animation).
+STATES = {
+    "aim": dict(priority=80, stances=["parry", "beckon", "hiltBeckon"]),
+    "strafe": dict(priority=110, stances=["parry", "beckon", "hiltBeckon"],
+                   conditions=[("PSWalking", "BOOL", "false")]),
+    # A parry while walking plays over the walk, upper body only.
+    "aim-strafe": dict(priority=80, stances=["parry"],
+                       bones=[("Bip01", 0, True), ("Bip01_Spine", 1, False), ("Bip01_Spine1", 1, True),
+                              ("Bip01_Prop1", 1, None), ("Bip01_Prop2", 1, None)]),
+}
 
 
 def condition(name, kind, value):
@@ -115,11 +105,11 @@ def event(name, value, pc):
             f"<m_ParameterValue>{value}</m_ParameterValue></m_Events>")
 
 
-def stance_node(stance, state, data, sex):
+def stance_node(stance, data):
     lines = [
         "<animNode>",
-        f"  <m_Name>PS_{stance['name']}" + ("" if stance.get("unisex") else f"_{sex}") + "</m_Name>",
-        f"  <m_AnimName>{data.get('clips', {}).get(stance['name'], stance['clip'])}</m_AnimName>",
+        f"  <m_Name>PS_{stance['name']}</m_Name>",
+        f"  <m_AnimName>{stance['clip']}</m_AnimName>",
         "  <m_Priority>260</m_Priority>",
         f"  <m_ConditionPriority>{data['priority'] + stance['rank']}</m_ConditionPriority>",
         f"  <m_Looped>{str(stance.get('looped', True)).lower()}</m_Looped>",
@@ -130,10 +120,6 @@ def stance_node(stance, state, data, sex):
         "  <m_useDeferredMovement>false</m_useDeferredMovement>",
         "  <m_SyncTrackingEnabled>false</m_SyncTrackingEnabled>",
     ]
-    if stance.get("weapon", "2handed"):
-        lines.append(condition("Weapon", "STRING", stance.get("weapon", "2handed")))
-    if not stance.get("unisex"):
-        lines.append(condition("PSFemale", "BOOL", str(sex == "female").lower()))
     lines += [
         condition(stance["variable"], "BOOL", "true"),
         condition("AimFloorAnim", "BOOL", "false"),
@@ -149,7 +135,7 @@ def walk_node(name, data):
         "<animNode>",
         f"  <m_Name>PS_{name}</m_Name>",
         f"  <m_AnimName>{data['clip']}</m_AnimName>",
-        f"  <m_ConditionPriority>80</m_ConditionPriority>",
+        "  <m_ConditionPriority>105</m_ConditionPriority>",
         f"  <m_BlendTime>{data['blend_time']}</m_BlendTime>",
         f"  <m_SpeedScale>{data['speed']}</m_SpeedScale>",
         "  <m_Scalar>WalkInjury</m_Scalar>",
@@ -161,8 +147,8 @@ def walk_node(name, data):
     for a, b, c in data["triangles"]:
         lines.append(f"  <m_2DBlendTri><node1>{a}</node1><node2>{b}</node2><node3>{c}</node3></m_2DBlendTri>")
     lines += [
-        condition("Weapon", "STRING", "2handed"),
-        condition("PSHolding", "BOOL", "true"),
+        condition(data["pose"][0], "STRING", data["pose"][1]),
+        condition("SFDodging", "BOOL", "false"),
         condition("inTrees", "BOOL", "false"),
         condition("isTurningAround", "BOOL", "false"),
     ]
@@ -222,11 +208,7 @@ def main():
         for state, data in STATES.items():
             if name not in data["stances"]:
                 continue
-            if stance.get("unisex"):
-                files[f"{state}/PS_{name}.xml"] = stance_node(stance, state, data, SEXES[0])
-                continue
-            for sex in SEXES:
-                files[f"{state}/PS_{name}_{sex}.xml"] = stance_node(stance, state, data, sex)
+            files[f"{state}/PS_{name}.xml"] = stance_node(stance, data)
 
     for name, data in WALKS.items():
         files[f"movement/PS_{name}.xml"] = walk_node(name, data)

@@ -13,6 +13,7 @@ local SF = require "StyleFramework/SF_Environment"
 require "StyleFramework/SF_Attacks"
 
 local PS = PhotonSword
+PS.trace = PS.trace or false -- prints each cut (see PS_Shrine.lua)
 
 PS.CUT_EFFECT = "ps:cut"
 
@@ -33,8 +34,9 @@ SF.registerEffect(PS.CUT_EFFECT, {
         if not square then
             return false
         end
-        local struck = SF.strikeEnvironment(caster, square, tonumber(data.dx) or 0, tonumber(data.dy) or 0, rules(blade))
-        print("[PhotonSword] cut struck=" .. tostring(struck))
+        local struck = SF.strikeEnvironment(caster, square, tonumber(data.dx) or 0, tonumber(data.dy) or 0,
+            rules(blade))
+        if PS.trace then print("[PhotonSword] cut struck=" .. tostring(struck)) end
         return struck > 0
     end,
     show = function() end,
@@ -46,14 +48,18 @@ function PS.swingCuts(character, weapon)
         and PS.isIgnited(weapon) and PS.canCutAnything() and SF.isHeavyMode(character)
 end
 
-if not isServer() and Events.OnWeaponSwing then
-    Events.OnWeaponSwing.Add(function(character, weapon)
-        if not PS.swingCuts(character, weapon) then
-            return
-        end
-        local dir = character:getDir()
-        SF.runEffect(character, PS.CUT_EFFECT, nil, { dx = dir:dx(), dy = dir:dy() })
-    end)
+-- A heavy swing cuts; a shove (the shove key, or a mod shoving, as Push Vehicle does) never does. Style Framework tells
+-- each swing once the game has said what it was (the client: only local players' swings are told).
+function PS.onSwing(character, weapon, kind)
+    if kind == "shove" or not PS.swingCuts(character, weapon) then
+        return
+    end
+    local dir = character:getDir()
+    SF.runEffect(character, PS.CUT_EFFECT, nil, { dx = dir:dx(), dy = dir:dy() })
+end
+
+if not isServer() then
+    SF.registerSwing("photonsword_cut", PS.onSwing)
 end
 
 return PS

@@ -10,7 +10,9 @@
 -- body (the PS_parry zombie node), one of Project A-Life's own presets for its NPCs, and on a survivor body (Echoes
 -- of Humanity's) hit reaction PSParry (the PS_SurvivorParry player node), drawn on the clients in multiplayer.
 require "PhotonSword/PS_Core"
-local SF = require "StyleFramework/SF_NpcMods"
+require "PhotonSword/PS_Powers"
+require "PhotonSword/PS_PowersMore"
+local SF = require "StyleFramework/SF_NpcAbilities"
 local PS = PhotonSword
 
 local DEFAULT_CHANCE = 2
@@ -19,8 +21,19 @@ local function settings()
     return SandboxVars and SandboxVars.PhotonSword or {}
 end
 
+if SF.registerNpcApplyList then
+    SF.registerNpcApplyList("photonsword", {
+        name = "Photon Sword",
+        description = "Selected factions' NPCs always carry an ignited Photon Sword and know 1-2 Photon Powers.",
+        colour = { 0.4, 0.85, 1.0 },
+        sandboxOption = "PhotonSword.NpcApplyFactions",
+        sandbox = function() return settings().NpcApplyFactions or "" end,
+    })
+end
+
 SF.addNpcWeapon("photonsword", {
     type = PS.BLADE_TYPE,
+    applyList = "photonsword",
     chance = function()
         return tonumber(settings().NpcSpawnChance) or DEFAULT_CHANCE
     end,
@@ -40,5 +53,58 @@ SF.registerNpcReaction(PS.PARRY_REACTION, {
     hitReaction = PS.SURVIVOR_PARRY and "PSParry" or nil,
     ms = 850, -- PS_Parry, less its blend back
 })
+
+-- NPC Force Powers (SF_NpcAbilities.lua): NPCs carrying a photon sword deterministically learn 1-2 Force Powers
+-- at NpcPowerChance (default 50%) and cast them in combat across every NPC mod Style Framework supports.
+local DEFAULT_POWER_CHANCE = 50
+
+local function holdingPhotonSword(npc)
+    return PS.getHeld and PS.getHeld(npc) ~= nil
+end
+
+if SF.enableNpcAbility and SF.registerNpcAbilityKit then
+    SF.enableNpcAbility(PS.PUSH_ID, {
+        role = "offense",
+        chance = 0,
+        range = 4,
+        cooldown = 8,
+        heavyChance = 20,
+        requires = holdingPhotonSword,
+        shouldUse = function(npc, ctx)
+            if not ctx.target or ctx.dist > 4 then return false end
+            local dx = ctx.target:getX() - npc:getX()
+            local dy = ctx.target:getY() - npc:getY()
+            local len = math.sqrt(dx * dx + dy * dy)
+            if len < 0.01 then dx, dy = 1, 0 else dx, dy = dx / len, dy / len end
+            return true, ctx.target, nil, { dx = dx, dy = dy }
+        end,
+    })
+    SF.enableNpcAbility(PS.STORM_ID, {
+        role = "offense",
+        chance = 0,
+        range = 8,
+        cooldown = 15,
+        heavyChance = 15,
+        requires = holdingPhotonSword,
+    })
+    SF.enableNpcAbility(PS.FEAR_ID, {
+        role = "control",
+        chance = 0,
+        range = 6,
+        cooldown = 25,
+        heavyChance = 10,
+        requires = holdingPhotonSword,
+    })
+    SF.registerNpcAbilityKit("photonsword_user", {
+        applyList = "photonsword",
+        chance = function()
+            return tonumber(settings().NpcPowerChance) or DEFAULT_POWER_CHANCE
+        end,
+        minAbilities = 1,
+        maxAbilities = 2,
+        abilities = { PS.PUSH_ID, PS.STORM_ID, PS.FEAR_ID },
+        requires = holdingPhotonSword,
+    })
+end
 
 return PS

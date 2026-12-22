@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Author the photon sword's resting stances and walks as Project Zomboid animations.
 
-Rests (looped, held still): PS_Rest (standing) and PS_RestSneak (sneaking) each start from a
-vanilla one-handed idle (Bob_IdleNoAim1Hand, Bob_IdleSneak; frame 0): the sword hand holds the
+Rests (looped, held still): PS_Rest (standing), PS_RestSneak (sneaking) and PS_RestSneakLow (the low
+crouch by a wall or furniture) each start from a vanilla one-handed idle (Bob_IdleNoAim1Hand,
+Bob_IdleSneak, Bob_IdleLowSneak; frame 0): the sword hand holds the
 hilt at the right side and the off hand hangs relaxed at the left. The hilt tilts a little in the
 sword hand, held halfway along it, and the wrist turns the blade from vanilla's level point to
 angle a little down, forward and out, and the hand comes a little forward so the blade
@@ -55,6 +56,8 @@ RESTS = {
                      turns=["Bob_IdleTurn90R", "Bob_IdleTurn90L"]),
     "PS_RestSneak": dict(base="Bob_IdleSneak", down=10, out=15, shift=[-0.02, 0.02, -0.04],
                           turns=["Bob_IdleSneak_Turn90R", "Bob_IdleSneak_Turn90L"]),
+    "PS_RestSneakLow": dict(base="Bob_IdleLowSneak", down=-8, out=15, shift=[-0.02, 0.03, -0.04],
+                            turns=["Bob_IdleLowSneak_Turn90R", "Bob_IdleLowSneak_Turn90L"]),
 }
 # Per walk: the vanilla one-handed walk it's made from, and the rest whose blade angle it keeps.
 WALKS = {
@@ -66,6 +69,8 @@ WALKS = {
     "PS_WalkHeavyLimpL": ("Bob_WalkHeavyLimpL", "PS_Rest"),
     "PS_WalkSneak": ("Bob_WalkSneak", "PS_RestSneak"),
     "PS_WalkSneak_Slow": ("Bob_WalkSneak_Slow", "PS_RestSneak"),
+    "PS_WalkSneakLow": ("Bob_WalkLowSneak", "PS_RestSneakLow"),
+    "PS_WalkSneakLow_Slow": ("Bob_WalkLowSneak_Slow", "PS_RestSneakLow"),
 }
 WALK_SWING = 0.0   # how much of the forearm's swing the blade follows while walking (0-1)
 # The bones vanilla's turn in place (turn.xml) takes over; the rest plays on the others.

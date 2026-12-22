@@ -9,31 +9,28 @@
 PhotonSword = PhotonSword or {}
 local PS = PhotonSword
 local SF = require "StyleFramework/SF_Guard"
+local AP = require "ArtifactParts/AP_API" -- the crystals and the other parts (PS_Parts.lua)
 require "StyleFramework/SF_NpcMods" -- SF.npcInCombat, SF.forEachBody, SF.stableRoll, NPC weapons and reactions
 
 PS.HILT_TYPE = "PhotonSword.PhotonSwordHilt"
 PS.BLADE_TYPE = "PhotonSword.PhotonSword"
+PS.BLADE_TRACK = "photonsword_blade" -- the progression track of the blade itself (PS_Tracks.lua)
 PS.BATTERY_TYPE = "Base.Battery"
 -- One crystal item per palette color: PhotonSword.PhotonCrystal_<Color>, a weapon part that
 -- mounts on the hilt in the CRYSTAL_PART slot.
 PS.CRYSTAL_PREFIX = "PhotonSword.PhotonCrystal_"
 PS.CRYSTAL_PART = "Crystal"
 
--- Blade palette: light color as 0..1 floats (as IsoLightSource expects). Each name has a model
--- (PhotonSword_Blade_<Name>) and a crystal icon from tools/gen_models.py, whose PALETTE must list
--- the same names, and a crystal item in item_photonsword.txt. The first is the default, matching
+-- Blade palette: light color as 0..1 floats (as IsoLightSource expects), from the crystals (Artifact Parts'
+-- AP_Crystals.lua, which has their items). Each name has a model (PhotonSword_Blade_<Name>) from
+-- tools/gen_models.py, whose PALETTE must list the same names. The first is the default, matching
 -- the blade item script; a blade with no crystal (a debug-spawned one) glows in it.
+-- BLADE_COLORS are the plain crystals, the ones loot and NPCs draw from; COLORS has those with an effect too.
 PS.BLADE_COLORS = { "Blue", "Green", "Red", "Purple", "Yellow", "Orange", "Cyan", "White" }
-PS.COLORS = {
-    Blue = { r = 0.25, g = 0.5, b = 1.0 },
-    Green = { r = 0.3, g = 1.0, b = 0.35 },
-    Red = { r = 1.0, g = 0.2, b = 0.15 },
-    Purple = { r = 0.7, g = 0.3, b = 1.0 },
-    Yellow = { r = 1.0, g = 0.9, b = 0.25 },
-    Orange = { r = 1.0, g = 0.55, b = 0.15 },
-    Cyan = { r = 0.2, g = 0.95, b = 1.0 },
-    White = { r = 0.95, g = 0.95, b = 1.0 },
-}
+PS.COLORS = {}
+for _, crystal in ipairs(AP.getCrystals()) do
+    PS.COLORS[crystal.id] = { r = crystal.colour[1], g = crystal.colour[2], b = crystal.colour[3] }
+end
 
 -- Balance comes from sandbox options (media/sandbox-options.txt); these mirror their defaults
 -- for when SandboxVars aren't loaded. Light radius is a client mod option (PS_Options.lua).
@@ -54,6 +51,20 @@ end
 
 function PS.getDamageMultiplier()
     return sandbox().DamageMultiplier or DEFAULT_DAMAGE_MULTIPLIER
+end
+
+function PS.noWornItemDamage()
+    return sandbox().NoWornItemDamage == true
+end
+
+--- Syncs DamageMakeHole on an ignited blade with the NoWornItemDamage sandbox option.
+function PS.applyNoWornItemDamage(blade)
+    if not blade or not PS.isIgnited(blade) then return end
+    if not blade.setDamageMakeHole then return end
+    local wantHole = not PS.noWornItemDamage()
+    if not blade.isDamageMakeHole or blade:isDamageMakeHole() ~= wantHole then
+        blade:setDamageMakeHole(wantHole)
+    end
 end
 
 -- Percent chance a hilt found in loot already holds a crystal of a random color (PS_Distributions.lua).
@@ -163,14 +174,13 @@ end
 -- Photon crystals: a crystal item's color, or nil for any other item.
 function PS.crystalColor(item)
     if not item then return nil end
-    local fullType = item:getFullType()
-    if fullType:sub(1, #PS.CRYSTAL_PREFIX) ~= PS.CRYSTAL_PREFIX then return nil end
-    local color = fullType:sub(#PS.CRYSTAL_PREFIX + 1)
-    return PS.COLORS[color] and color or nil
+    local crystal = AP.getCrystal(item)
+    return crystal and PS.COLORS[crystal.id] and crystal.id or nil
 end
 
 function PS.crystalType(color)
-    return PS.CRYSTAL_PREFIX .. color
+    local crystal = AP.getCrystal(color)
+    return crystal and crystal.fullType or PS.CRYSTAL_PREFIX .. color
 end
 
 -- The color of the crystal fitted in a hilt or blade, or nil when it has none.
@@ -189,11 +199,6 @@ function PS.fitCrystal(item, color)
     local old = item:getWeaponPart(PS.CRYSTAL_PART)
     if old then item:detachWeaponPart(old) end
     item:attachWeaponPart(instanceItem(PS.crystalType(color)), true)
-end
-
--- Crystal items' CanDetach (item_photonsword.txt): a crystal only comes out of an inert hilt.
-function PS.crystalCanDetach(character, weapon, part)
-    return not PS.isIgnited(weapon)
 end
 
 -- The palette color a blade glows in: its crystal's.
@@ -246,7 +251,8 @@ end
 -- Whether playerObj holds the ready stance: aiming, or holding Style Framework's Guard key (SF_Guard.lua), and not
 -- running, sneaking, shoving, aiming at the floor, or busy with an action.
 function PS.readyStance(playerObj)
-    return (playerObj:isAiming() or SF.isGuarding(playerObj)) and not playerObj:isRunning() and not playerObj:isSprinting()
+    return (playerObj:isAiming() or SF.isGuarding(playerObj)) and not playerObj:isRunning()
+        and not playerObj:isSprinting()
         and not playerObj:isSneaking() and not playerObj:isDoShove() and not playerObj:isAimAtFloor()
         and not playerObj:getVariableBoolean("PerformingAction")
 end
@@ -261,8 +267,8 @@ end
 -- from client Lua.
 function PS.addSandboxSection(order, title, ...)
     if isServer() then return false end
-    local SF = require "StyleFramework/SF_SandboxSections"
-    return SF.addSandboxSection(order, title, ...)
+    local Sections = require "StyleFramework/SF_SandboxSections"
+    return Sections.addSandboxSection(order, title, ...)
 end
 
 -- Sound at a character. The game's own emitter classes (zombie.*) are exposed to Lua, but an NPC mod may give its
@@ -287,11 +293,25 @@ end
 
 -- A one-shot sound at character.
 function PS.playSoundAt(character, sound)
-    local own = character:getEmitter()
-    if own and tostring(own):sub(1, 7) == "zombie." then return own:playSound(sound) end
-    local world = getWorld()
+    if not character then return nil end
+    local own = character.getEmitter and character:getEmitter()
+    if own and (type(own) == "table" or tostring(own):sub(1, 7) == "zombie.") then
+        return own:playSound(sound)
+    end
+    local world = getWorld and getWorld()
     local emitter = world and world:getFreeEmitter(character:getX(), character:getY(), character:getZ())
     return emitter and emitter:playSound(sound)
+end
+
+function PS.stopSoundAt(character, soundId, soundName)
+    if not character then return end
+    local own = character.getEmitter and character:getEmitter()
+    if not own then return end
+    if soundId and own.stopSound then
+        pcall(own.stopSound, own, soundId)
+    elseif soundName and own.stopSoundByName then
+        pcall(own.stopSoundByName, own, soundName)
+    end
 end
 
 -- Parries: when a character last blocked a photon sword's strike, so its parry plays while it's
@@ -326,18 +346,6 @@ function PS.yieldsStance(playerObj)
     return false
 end
 
--- Finds a photon sword to draw: one bound to the hotbar first, then any in the inventory.
-function PS.findInInventory(character)
-    local fallback = nil
-    local items = character:getInventory():getAllEvalRecurse(PS.isPhotonSword)
-    for i = 0, items:size() - 1 do
-        local item = items:get(i)
-        if item:getAttachedSlot() > -1 then return item end
-        fallback = fallback or item
-    end
-    return fallback
-end
-
 -- Highest-charge battery in the character's inventory holding more than minCharge.
 function PS.findBestBattery(character, minCharge)
     local batteries = character:getInventory():getAllTypeRecurse(PS.BATTERY_TYPE)
@@ -355,7 +363,7 @@ end
 
 -- Replaces a hilt with its blade (or vice versa) in whatever container holds it (the main
 -- inventory or a bag), keeping it in the same hands. Must run with authority: a timed action's
--- complete() or server code. The crystal moves across with the condition and modData.
+-- complete() or server code. The crystal and the other parts move across with the condition and modData.
 function PS.swap(character, item, ignite)
     if not PS.isPhotonSword(item) then return nil end
     local inv = item:getContainer() or character:getInventory()
@@ -367,14 +375,15 @@ function PS.swap(character, item, ignite)
         local mult = PS.getDamageMultiplier()
         newItem:setMinDamage(newItem:getMinDamage() * mult)
         newItem:setMaxDamage(newItem:getMaxDamage() * mult)
+        PS.applyNoWornItemDamage(newItem)
     end
     newItem:setCondition(item:getCondition())
     newItem:copyModData(item:getModData())
-    local crystal = item:getWeaponPart(PS.CRYSTAL_PART)
-    if crystal then
-        item:detachWeaponPart(crystal)
-        newItem:attachWeaponPart(crystal, true)
+    if item.getTooltip and newItem.setTooltip and item:getTooltip() then
+        newItem:setTooltip(item:getTooltip())
     end
+    AP.moveParts(item, newItem)
+    AP.applyWeapon(newItem)
     newItem:setFavorite(item:isFavorite())
     if ignite then
         applyBladeColor(newItem)
@@ -402,6 +411,9 @@ function PS.swap(character, item, ignite)
         end
         sendEquip(character)
     end
+    if ignite and PS.onFirstIgnite then
+        PS.onFirstIgnite(character)
+    end
     return newItem
 end
 
@@ -423,7 +435,8 @@ function PS.npcBladeColor(key, choice)
 end
 
 -- Readies a fresh blade an NPC holds, swings, or drops, as igniting readies a player's: the
--- damage multiplier, and a crystal of its color, which stays in the hilt it leaves. No battery: one is fitted when a player picks it up
+-- damage multiplier, and a crystal of its color, which stays in the hilt it leaves. No battery: one is fitted when a
+-- player picks it up
 -- (PS_PowerDrain.lua). Calling it again on the same blade does nothing.
 function PS.issueNpcBlade(blade, color)
     if not PS.isIgnited(blade) then return blade end
@@ -433,6 +446,7 @@ function PS.issueNpcBlade(blade, color)
     local mult = PS.getDamageMultiplier()
     blade:setMinDamage(blade:getMinDamage() * mult)
     blade:setMaxDamage(blade:getMaxDamage() * mult)
+    PS.applyNoWornItemDamage(blade)
     PS.fitCrystal(blade, color)
     applyBladeColor(blade)
     return blade

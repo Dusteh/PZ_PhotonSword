@@ -284,7 +284,9 @@ def steadiest(frames, blade_steps):
     frames, and never more than MAX_STEP of hand turn or elbow swing between two keys, nor a forearm or hand
     turning more than BONE_STEP plus BONE_STEP_PER_BLADE times the blade's own turn that key (blade_steps). A twist is never wrapped: a jump across
     half a turn costs the whole turn."""
-    pinned = lambda c: abs(c[0]) < 1e-9 and abs(c[1]) < 1e-9
+    def pinned(c):
+        return abs(c[0]) < 1e-9 and abs(c[1]) < 1e-9
+
     total = np.array([c[3] if pinned(c) else np.inf for c in frames[0]])
     back = []
     for prev, cur, blade in zip(frames, frames[1:], blade_steps):

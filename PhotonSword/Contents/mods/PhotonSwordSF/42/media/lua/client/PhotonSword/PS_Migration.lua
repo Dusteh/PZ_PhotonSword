@@ -10,7 +10,16 @@ require "PhotonSword/PS_Core"
 local PS = PhotonSword
 
 local function oldBladeColor()
-    local file = getFileReader("ModOptions.ini", false)
+    local file = nil
+    if getModStorage then
+        local ok, storage = pcall(getModStorage)
+        if ok and storage then
+            local okR, r = pcall(storage.reader, storage, "ModOptions.ini")
+            if okR then file = r end
+        end
+    else
+        file = getFileReader("ModOptions.ini", false)
+    end
     if not file then return PS.BLADE_COLORS[1] end
     local color = nil
     while true do

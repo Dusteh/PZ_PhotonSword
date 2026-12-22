@@ -14,10 +14,11 @@
 --                             through the game's Hit every 6 s and parries; each round says how the parry ended
 --   StyleFramework.trace = true   prints each NPC reaction Style Framework plays
 --
--- How a parry ended (SF.onNpcReactionEnd, Style Framework's SF_Npcs.lua), with whether the NPC reached the hitreaction state:
+-- How a parry ended (SF.onNpcReactionEnd, Style Framework's SF_Npcs.lua), with whether the NPC reached the hitreaction
+-- state:
 --   played    the PS_SurvivorParry node played the clip to its end and cleared the reaction, about 0.9 s in
 --   replaced  another hit reaction took over first (a real hit, EoH's own reaction)
---   stuck     nothing ended it within 1.5 s and Style Framework's backstop cleared it: the node didn't play (AnimSet not
+-- stuck     nothing ended it within 1.5 s and Style Framework's backstop cleared it: the node didn't play (AnimSet not
 --             loaded, or the NPC wasn't in a state that goes to hitreaction)
 
 require "PhotonSword/PS_Core"
@@ -145,7 +146,8 @@ Events.OnTick.Add(function()
 end)
 
 function PSEDevKit.spawn()
-    if not PSEDevKit.define("photonsword.dev.blade", "Blade Raider", "Base.Katana", "echoesofhumanity.hostile") then return end
+    if not PSEDevKit.define("photonsword.dev.blade", "Blade Raider", "Base.Katana",
+        "echoesofhumanity.hostile") then return end
     PSEDevKit.spawnAt("photonsword.dev.blade", 3, 0, "Blade Raider", function(npc) PSEDevKit.arm(npc) end)
 end
 
@@ -238,7 +240,8 @@ function PSEDevKit.parry(npc)
     end)
 end
 
--- A calm NPC to show the parry on: an EoH civilian, who neither charges nor attacks, so each strike is ours. Tagged in its mod data, and reused while it's loaded, since EoH has no despawn.
+-- A calm NPC to show the parry on: an EoH civilian, who neither charges nor attacks, so each strike is ours. Tagged in
+-- its mod data, and reused while it's loaded, since EoH has no despawn.
 local CALM_ID, CALM_TAG = "photonsword.dev.calm", "PSE_devCalm"
 
 function PSEDevKit.findCalm()
@@ -277,7 +280,8 @@ function PSEDevKit.calm(thenFn)
 end
 
 -- The whole path of a block, as in a fight: npc faces you, and a photon sword's strike of yours lands on it through
--- the game's Hit, so Style Framework's combat, Photon Sword's guard (PS.guardHit), PS.npcBlocks and the parry all run. For the
+-- the game's Hit, so Style Framework's combat, Photon Sword's guard (PS.guardHit), PS.npcBlocks and the parry all run.
+-- For the
 -- strike only: a blade from your inventory (one is made and removed if you have none), the NPC's blade counted
 -- lit (it lights only in a fight), and the NPC block chance at 100%.
 -- Returns { blocked, parried, hookRan, dealt }.

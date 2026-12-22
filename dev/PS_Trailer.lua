@@ -2,7 +2,8 @@
 --
 -- Usage from the PZ debug Lua console (stand in a house room with a closed window and a table nearby):
 --   PSTrailer.run()            -- stages the room and rolls the full sequence automatically
---   PSTrailer.run("Green")     -- same, with a specific crystal color (Blue, Green, Red, Purple, Yellow, Orange, Cyan, White)
+-- PSTrailer.run("Green")     -- same, with a specific crystal color (Blue, Green, Red, Purple, Yellow, Orange, Cyan,
+-- White)
 --   PSTrailer.stage("Blue")    -- only stages the hilt on the table (inspect framing first, then PSTrailer.action())
 --   PSTrailer.action()         -- starts the choreography after stage()
 --   PSTrailer.stop()           -- aborts a running sequence and restores player state
@@ -106,7 +107,7 @@ local function useAimed(p, abilityId, x, y, z, target)
     return ok, why
 end
 
-local function pickLeapZombie(p, list)
+local function pickLeapZombie(p, list) -- luacheck: ignore (for the leap shot commented out below)
     local bestFar, farD = nil, 0
     local bestNear, nearD = nil, 1e9
     for _, z in ipairs(list or {}) do
@@ -193,7 +194,8 @@ function PSTrailer.stage(color)
     local hilt = makeChargedHilt(PSTrailer.color)
     if hilt and hiltSq then
         hiltSq:AddWorldInventoryItem(hilt, 0.5, 0.5, hiltZ)
-        log("placed charged " .. tostring(PSTrailer.color) .. " hilt at " .. math.floor(hiltX) .. "," .. math.floor(hiltY))
+        log("placed charged " .. tostring(PSTrailer.color) .. " hilt at " .. math.floor(hiltX) .. ","
+            .. math.floor(hiltY))
     end
     state = {
         player = p,
@@ -206,7 +208,8 @@ function PSTrailer.stage(color)
         running = false,
         step = 0,
     }
-    log("staged (window=" .. tostring(win ~= nil) .. " table=" .. tostring(tab ~= nil) .. "). Run PSTrailer.action() when ready.")
+    log("staged (window=" .. tostring(win ~= nil) .. " table=" .. tostring(tab ~= nil)
+        .. "). Run PSTrailer.action() when ready.")
     return state
 end
 

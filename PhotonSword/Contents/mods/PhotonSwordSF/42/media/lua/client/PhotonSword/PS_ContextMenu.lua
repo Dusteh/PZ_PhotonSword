@@ -39,7 +39,8 @@ local function onFillInventoryObjectContextMenu(player, context, items)
     end
 
     if PS.hasBattery(item) then
-        local option = context:addOption(getText("ContextMenu_PS_Ignite", PS.chargePercent(item)), playerObj, onToggle, item, true)
+        local option = context:addOption(getText("ContextMenu_PS_Ignite", PS.chargePercent(item)), playerObj, onToggle,
+            item, true)
         if not PS.hasCrystal(item) then
             notAvailable(option, "ContextMenu_PS_NoCrystalFitted")
         elseif PS.getCharge(item) <= 0 or item:isBroken() then
@@ -47,12 +48,15 @@ local function onFillInventoryObjectContextMenu(player, context, items)
         end
         local fresher = PS.findBestBattery(playerObj, PS.getCharge(item))
         if fresher then
-            context:addOption(getText("ContextMenu_PS_SwapBattery", math.floor(fresher:getCurrentUsesFloat() * 100 + 0.5)), playerObj, onInsertBattery, item, fresher)
+            context:addOption(getText("ContextMenu_PS_SwapBattery",
+                math.floor(fresher:getCurrentUsesFloat() * 100 + 0.5)), playerObj, onInsertBattery, item, fresher)
         end
-        context:addOption(getText("ContextMenu_PS_RemoveBattery", PS.chargePercent(item)), playerObj, onRemoveBattery, item)
+        context:addOption(getText("ContextMenu_PS_RemoveBattery", PS.chargePercent(item)), playerObj, onRemoveBattery,
+            item)
     else
         local battery = PS.findBestBattery(playerObj)
-        local option = context:addOption(getText("ContextMenu_PS_InsertBattery"), playerObj, onInsertBattery, item, battery)
+        local option = context:addOption(getText("ContextMenu_PS_InsertBattery"), playerObj, onInsertBattery, item,
+            battery)
         if not battery then
             notAvailable(option, "ContextMenu_PS_NoBattery")
         end

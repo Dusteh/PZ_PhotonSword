@@ -4,7 +4,8 @@
 --
 -- The parry tests run on a real EoH NPC: the dev kit's calm civilian with a photon sword (PSEDevKit.calm), spawned
 -- 2 tiles east by the first of them and reused on later runs (EoH has no despawn). How a parry ended is read from
--- Style Framework's report (SF.onNpcReactionEnd): "played" means the PS_SurvivorParry node played the clip to its end in the
+-- Style Framework's report (SF.onNpcReactionEnd): "played" means the PS_SurvivorParry node played the clip to its end
+-- in the
 -- hitreaction state. Another hit reaction can take over first (EoH's own, a real hit), so a test that can't get a
 -- clean parry in a few tries skips, saying what happened, rather than failing; "stuck" (the node never played) fails.
 
@@ -107,7 +108,7 @@ end, 30000)
 
 test("EoH NPCs are found, though they're not in the cell's survivor list", function(t)
     local npc = npcOf(t)
-    local inBodies, inScan, inSurvivors = false, false, false
+    local inBodies, inSurvivors = false, false
     for _, body in ipairs(PSE.bodies()) do inBodies = inBodies or body == npc end
     t.need(inBodies, "Style Framework's EoH bodies don't list the calm NPC")
     local seen = false
@@ -187,7 +188,8 @@ test("a multiplayer client plays the parry the server relays", function(t)
     local before = PSE.parryCount
     -- What a client does with the reaction the server relays (Style Framework's npcReaction command).
     as(t, "client", function()
-        SF._Npcs.onServerCommand("StyleFramework", "npcReaction", { id = npc:getOnlineID(), reaction = PS.PARRY_REACTION })
+        SF._Npcs.onServerCommand("StyleFramework", "npcReaction", { id = npc:getOnlineID(),
+            reaction = PS.PARRY_REACTION })
     end)
     t.eq(PSE.parryCount, before + 1, "parries the client played")
     t.eq(npc:getHitReaction(), PSE.PARRY_REACTION, "the client's hit reaction")

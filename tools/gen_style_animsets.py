@@ -8,18 +8,18 @@ Each move is one complete node of our own in the game's two-handed melee state: 
 own two-handed clips as stand-ins until the style has its own), needs the style's slot variable (SFBothStyle)
 and SFMove, and carries the game's attack events, so the game's hit check, sounds and melee delay run on it.
 AimFloorAnim false leaves floor attacks to the game. Priority 10 is above the game's two-handed swings (4).
-It also writes the style's guard pose, "photonsword.block" (PS_Style.lua registers it with Style Framework as the
-style's default guard): PSF_Block, the two-handed center block (tools/anim/make_block.py), standing in the idle
+It also writes the style's guard pose, "photonsword.block" (PS_Style.lua registers it with Style Framework,
+for the player to pick, as every pose here): PSF_Block, the two-handed center block (tools/anim/make_block.py), standing in the idle
 state (SFWalking false), plus PSGuardPoseWalk.xml in each walk-speed folder (movement, strafe, aim-strafe)
 playing PS_GuardWalk: the block baked over the game's walk by tools/anim/make_guard_walk.py (pz_modtools' Blender
 pipeline), so the guard shows while walking without rooting the player. Running and sprinting keep the game's
 run. Needing SFGuard and SFGuardPose, plus SFWalking/SFDodging. m_ConditionPriority 120 standing, 130 walking,
-above the game's idles and this mod's held rest (80).
-And the style's rest pose, "photonsword.rest" (its default rest pose): PS_Rest, the sword held in one hand, as
+above the game's idles.
+And the style's rest pose, "photonsword.rest": PS_Rest, the sword held in one hand, as
 idle/PSRestPose.xml (standing still only: walking is driven by the walk clip's own motion), needing SFRestPose and sneaking false, at
-m_ConditionPriority 100 like Style Framework's own rest poses: above the game's one-handed idle, which would
-otherwise win once the sword rests in one hand (this mod's own rest nodes need the game's Weapon "2handed").
-And its sneak pose, "photonsword.sneak": PS_RestSneak in idle/PSSneakPose.xml, needing SFSneakPose and sneaking true.
+m_ConditionPriority 105 like Style Framework's own rest poses: above the game's idles.
+And its sneak pose, "photonsword.sneak": PS_RestSneak in idle/PSSneakPose.xml, needing SFSneakPose and sneaking true, and
+PS_RestSneakLow in PSSneakPoseLow.xml for the low crouch by a wall or furniture. Its aiming stance is "photonsword.aim"; its walks are tools/gen_animsets.py's.
 Re-run after changing MOVES; the committed XML must match what it writes.
 """
 
@@ -63,7 +63,7 @@ REST_NODE = """<?xml version="1.0" encoding="utf-8"?>
 \t<m_Name>PSRestPose{suffix}</m_Name>
 \t<m_AnimName>{clip}</m_AnimName>
 \t<m_Priority>260</m_Priority>
-\t<m_ConditionPriority>100</m_ConditionPriority>
+\t<m_ConditionPriority>105</m_ConditionPriority>
 \t<m_Looped>true</m_Looped>
 \t<m_BlendTime>0.22</m_BlendTime>
 \t<m_BlendOutTime>0.22</m_BlendOutTime>
@@ -190,14 +190,17 @@ def main():
     with open(os.path.join(PLAYER, "idle", "PSRestPose.xml"), "w", encoding="utf-8") as f:
         f.write(REST_NODE.format(pose=REST_POSE, clip=REST_CLIP, suffix="", where="standing", bones=""))
     print(f"Wrote the rest pose {REST_POSE} to idle/PSRestPose.xml")
-    sneak = (REST_NODE.format(pose=SNEAK_POSE, clip=SNEAK_CLIP, suffix="", where="sneaking", bones="")
-             .replace("PSRestPose", "PSSneakPose").replace("rest pose", "sneak pose")
-             .replace("SFRestPose", "SFSneakPose")
-             .replace("<m_Name>sneaking</m_Name><m_Type>BOOL</m_Type><m_Value>false",
-                      "<m_Name>sneaking</m_Name><m_Type>BOOL</m_Type><m_Value>true"))
-    with open(os.path.join(PLAYER, "idle", "PSSneakPose.xml"), "w", encoding="utf-8") as f:
-        f.write(sneak)
-    print(f"Wrote the sneak pose {SNEAK_POSE} to idle/PSSneakPose.xml")
+    for suffix, where, low in (("", "sneaking", "false"), ("Low", "sneaking low", "true")):
+        sneak = (REST_NODE.format(pose=SNEAK_POSE, clip=SNEAK_CLIP + suffix, suffix=suffix, where=where, bones="")
+                 .replace("PSRestPose", "PSSneakPose").replace("rest pose", "sneak pose")
+                 .replace("SFRestPose", "SFSneakPose")
+                 .replace("<m_Name>sneaking</m_Name><m_Type>BOOL</m_Type><m_Value>false",
+                          "<m_Name>nearWallCrouching</m_Name><m_Type>BOOL</m_Type>"
+                          f"<m_Value>{low}</m_Value></m_Conditions>\n"
+                          "\t<m_Conditions><m_Name>sneaking</m_Name><m_Type>BOOL</m_Type><m_Value>true"))
+        with open(os.path.join(PLAYER, "idle", f"PSSneakPose{suffix}.xml"), "w", encoding="utf-8") as f:
+            f.write(sneak)
+    print(f"Wrote the sneak pose {SNEAK_POSE} to idle/PSSneakPose.xml and PSSneakPoseLow.xml")
     os.makedirs(os.path.join(PLAYER, "aim"), exist_ok=True)
     with open(os.path.join(PLAYER, "aim", "PSAimPose.xml"), "w", encoding="utf-8") as f:
         f.write(AIM_NODE.format(pose=AIM_POSE, clip=AIM_CLIP, suffix="", where="aiming", priority=85,
@@ -208,8 +211,16 @@ def main():
     with open(os.path.join(PLAYER, "aim-strafe", "PSAimPoseWalk.xml"), "w", encoding="utf-8") as f:
         f.write(AIM_NODE.format(pose=AIM_POSE, clip=AIM_WALK_CLIP, suffix="Walk", where="aim-strafing", priority=85,
                                 extra=("\t<m_Conditions><m_Name>SFDodging</m_Name><m_Type>BOOL</m_Type><m_Value>false</m_Value></m_Conditions>\n"
-                                       "\t<m_Conditions><m_Name>SFWalking</m_Name><m_Type>BOOL</m_Type><m_Value>true</m_Value></m_Conditions>\n")))
-    print(f"Wrote the aiming stance {AIM_POSE} to aim/PSAimPose.xml and aim-strafe/PSAimPoseWalk.xml")
+                                       "\t<m_Conditions><m_Name>SFWalking</m_Name><m_Type>BOOL</m_Type><m_Value>true</m_Value></m_Conditions>\n"
+                                       "\t<m_Conditions><m_Name>PSParry</m_Name><m_Type>BOOL</m_Type><m_Value>false</m_Value></m_Conditions>\n")))
+    # Aiming, standing, in the strafe state: above its walks, which the standing clip must not match with.
+    with open(os.path.join(PLAYER, "strafe", "PSAimPose.xml"), "w", encoding="utf-8") as f:
+        f.write(AIM_NODE.format(pose=AIM_POSE, clip=AIM_CLIP, suffix="", where="aiming, standing", priority=115,
+                                extra=("\t<m_Conditions><m_Name>SFDodging</m_Name><m_Type>BOOL</m_Type><m_Value>false</m_Value></m_Conditions>\n"
+                                       "\t<m_Conditions><m_Name>SFWalking</m_Name><m_Type>BOOL</m_Type><m_Value>false</m_Value></m_Conditions>\n"
+                                       "\t<m_Conditions><m_Name>PSBeckon</m_Name><m_Type>BOOL</m_Type><m_Value>false</m_Value></m_Conditions>\n"
+                                       "\t<m_Conditions><m_Name>PSParry</m_Name><m_Type>BOOL</m_Type><m_Value>false</m_Value></m_Conditions>\n")))
+    print(f"Wrote the aiming stance {AIM_POSE} to aim/ and strafe/PSAimPose.xml and aim-strafe/PSAimPoseWalk.xml")
 
 
 if __name__ == "__main__":

@@ -1,3 +1,16 @@
 {
-    "Tooltip_PS_Crystal": "Photon sword part. Fit it into an unlit hilt (Add Weapon Upgrade) and the blade ignites in its color."
+    "Tooltip_PS_HoloPush": "Teaches Push: a kinetic wave throws zombies and NPCs in front of you back and staggers them. Heavy: farther, wider, knocks everyone down, and batters closed doors and windows.",
+    "Tooltip_PS_HoloPull": "Teaches Pull: pulls the item under the cursor into your hands, from the floor or from a zombie or NPC's grip (scaling with Nimble). Heavy: pulls harder.",
+    "Tooltip_PS_HoloThrow": "Teaches Blade Throw: hurls your ignited photon sword at the cursor to strike the first target and return to your hand. Heavy: harder, piercing up to three targets.",
+    "Tooltip_PS_HoloGrip": "Teaches Grip: lifts and chokes the target under the cursor while channeled, costing endurance per second. Heavy: chokes harder and throws them down on release.",
+    "Tooltip_PS_HoloMeditate": "Teaches Meditate: standing still calms stress, panic, and unhappiness while restoring endurance. Moving or nearby zombies break it.",
+    "Tooltip_PS_HoloLeap": "Teaches Leap: leaps in an arc to where you aim, over fences and low walls. Heavy: farther, knocking down anyone beside you on landing.",
+    "Tooltip_PS_HoloRush": "Teaches Rush: focus for half a second to gain a burst of movement speed for several seconds. No cooldown.",
+    "Tooltip_PS_HoloSuggestion": "Teaches Suggestion: talks down the aimed NPC so it stops fighting for a while (no effect on zombies). Heavy: calms every NPC near you.",
+    "Tooltip_PS_HoloSense": "Teaches Sense: outlines every nearby zombie and NPC through walls for 5 minutes per Tracking level. Heavy: twice as long.",
+    "Tooltip_PS_HoloStorm": "Teaches Storm: lightning leaps from your hand to the aimed target and arcs to others nearby, hurting and stunning them. Heavy: harder, arcing to two more.",
+    "Tooltip_PS_HoloDrain": "Teaches Drain: draws health from the aimed NPC into you (no effect on zombies). Heavy: drains more.",
+    "Tooltip_PS_ResonanceTier": "Monastic Resonance Tier %1 (-%2 pct battery drain)",
+    "Tooltip_PS_HoloFear": "Teaches Fear: sends every nearby NPC in sight fleeing for a while (no effect on zombies). Heavy: farther and longer.",
+    "Tooltip_PS_MeditationCairn": "A small cairn crowned with a Photon crystal, for Photon Sword's rituals. Stand beside it and press E (or right-click it) to pick a rite. Most rites use it up."
 }
