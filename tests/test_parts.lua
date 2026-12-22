@@ -94,5 +94,29 @@ for part, model in pairs(PS.PART_MODELS) do
 end
 local _, attached = read("scripts/models_photonsword.txt"):gsub("attachment artifact_parts", "")
 check(attached == 1 + #AP.getCrystals(), "the hilt and every blade have the parts' attachment")
+
+-- NoWornItemDamage sandbox option (default false): toggles DamageMakeHole on ignited blades.
+do
+    local prevVars = SandboxVars
+    SandboxVars = { PhotonSword = {} }
+    local mockBlade = {
+        getFullType = function() return PS.BLADE_TYPE end,
+        hole = true,
+        isDamageMakeHole = function(self) return self.hole end,
+        setDamageMakeHole = function(self, v) self.hole = v end,
+    }
+    check(PS.noWornItemDamage() == false, "noWornItemDamage: off by default")
+    PS.applyNoWornItemDamage(mockBlade)
+    check(mockBlade.hole == true, "noWornItemDamage: keeps DamageMakeHole when off")
+    SandboxVars.PhotonSword.NoWornItemDamage = true
+    check(PS.noWornItemDamage() == true, "noWornItemDamage: reads true from SandboxVars")
+    PS.applyNoWornItemDamage(mockBlade)
+    check(mockBlade.hole == false, "noWornItemDamage: disables DamageMakeHole when on")
+    SandboxVars.PhotonSword.NoWornItemDamage = false
+    PS.applyNoWornItemDamage(mockBlade)
+    check(mockBlade.hole == true, "noWornItemDamage: re-enables DamageMakeHole when turned off")
+    SandboxVars = prevVars
+end
+
 print(checks .. " checks, " .. fails .. " failed")
 os.exit(fails == 0 and 0 or 1)

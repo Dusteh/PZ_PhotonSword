@@ -53,6 +53,20 @@ function PS.getDamageMultiplier()
     return sandbox().DamageMultiplier or DEFAULT_DAMAGE_MULTIPLIER
 end
 
+function PS.noWornItemDamage()
+    return sandbox().NoWornItemDamage == true
+end
+
+--- Syncs DamageMakeHole on an ignited blade with the NoWornItemDamage sandbox option.
+function PS.applyNoWornItemDamage(blade)
+    if not blade or not PS.isIgnited(blade) then return end
+    if not blade.setDamageMakeHole then return end
+    local wantHole = not PS.noWornItemDamage()
+    if not blade.isDamageMakeHole or blade:isDamageMakeHole() ~= wantHole then
+        blade:setDamageMakeHole(wantHole)
+    end
+end
+
 -- Percent chance a hilt found in loot already holds a crystal of a random color (PS_Distributions.lua).
 function PS.getCrystalSpawnChance()
     return sandbox().CrystalSpawnChance or DEFAULT_CRYSTAL_SPAWN_CHANCE
@@ -361,6 +375,7 @@ function PS.swap(character, item, ignite)
         local mult = PS.getDamageMultiplier()
         newItem:setMinDamage(newItem:getMinDamage() * mult)
         newItem:setMaxDamage(newItem:getMaxDamage() * mult)
+        PS.applyNoWornItemDamage(newItem)
     end
     newItem:setCondition(item:getCondition())
     newItem:copyModData(item:getModData())
@@ -431,6 +446,7 @@ function PS.issueNpcBlade(blade, color)
     local mult = PS.getDamageMultiplier()
     blade:setMinDamage(blade:getMinDamage() * mult)
     blade:setMaxDamage(blade:getMaxDamage() * mult)
+    PS.applyNoWornItemDamage(blade)
     PS.fitCrystal(blade, color)
     applyBladeColor(blade)
     return blade

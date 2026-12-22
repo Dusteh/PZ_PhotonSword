@@ -405,7 +405,7 @@ end)
 test("sandbox options load", function(t)
     local vars = SandboxVars.PhotonSword
     t.need(type(vars) == "table", "no PhotonSword sandbox page")
-    for _, key in ipairs({ "DamageMultiplier", "DeflectBullets", "DeflectChanceMin", "DeflectChanceMax",
+    for _, key in ipairs({ "DamageMultiplier", "NoWornItemDamage", "DeflectBullets", "DeflectChanceMin", "DeflectChanceMax",
             "DeflectStrikesBack", "SoakShotgunBlasts", "SoakMin", "SoakMax", "SoakFullChance",
             "BlockPhotonSwords", "BlockChanceMin", "BlockChanceMax", "NpcBlockChance", "NpcVsNpcBlockChance",
             "CrystalSpawnChance" }) do
@@ -425,6 +425,15 @@ test("ignite and extinguish keep charge and crystal", function(t)
     local mult = PS.getDamageMultiplier()
     local plain = instanceItem(PS.BLADE_TYPE)
     t.ok(math.abs(lit:getMaxDamage() - plain:getMaxDamage() * mult) < .001, "damage multiplier not applied")
+    t.eq(lit:isDamageMakeHole(), not PS.noWornItemDamage(), "DamageMakeHole matches NoWornItemDamage")
+    local prevNoDmg = SandboxVars.PhotonSword.NoWornItemDamage
+    t.cleanup(function() SandboxVars.PhotonSword.NoWornItemDamage = prevNoDmg end)
+    SandboxVars.PhotonSword.NoWornItemDamage = true
+    PS.applyNoWornItemDamage(lit)
+    t.eq(lit:isDamageMakeHole(), false, "NoWornItemDamage=true disables DamageMakeHole")
+    SandboxVars.PhotonSword.NoWornItemDamage = false
+    PS.applyNoWornItemDamage(lit)
+    t.eq(lit:isDamageMakeHole(), true, "NoWornItemDamage=false keeps DamageMakeHole")
     local dark = PS.swap(t.player, lit, false)
     t.need(dark ~= nil and not PS.isIgnited(dark), "extinguish didn't make a hilt")
     t.cleanup(function() if dark:getContainer() then dark:getContainer():Remove(dark) end end)

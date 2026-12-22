@@ -8,6 +8,8 @@
     "Sandbox_PhotonSword_BatteryLifeHours_tooltip": "How long a full battery keeps a blade ignited. 0 means blades never drain.",
     "Sandbox_PhotonSword_DamageMultiplier": "Blade Damage Multiplier",
     "Sandbox_PhotonSword_DamageMultiplier_tooltip": "Scales an ignited blade's damage (base 11-15.4). Applies to blades ignited after the change.",
+    "Sandbox_PhotonSword_NoWornItemDamage": "Don't Damage Worn Items",
+    "Sandbox_PhotonSword_NoWornItemDamage_tooltip": "When enabled, ignited photon swords will not punch holes in or damage clothing and worn items on targets they hit.",
     "Sandbox_PhotonSword_ExtinguishWhileRunning": "Extinguish While Running",
     "Sandbox_PhotonSword_ExtinguishWhileRunning_tooltip": "Running or sprinting with a lit photon sword puts it out, and it relights when the run ends.",
     "Sandbox_PhotonSword_ExtinguishWhileSneaking": "Extinguish While Sneaking",

@@ -9,8 +9,11 @@ local PS = PhotonSword
 
 local function onPlayerUpdate(playerObj)
     local blade = PS.getHeld(playerObj)
-    if blade and PS.isIgnited(blade) and blade:getBloodLevel() > 0 then
-        blade:setBloodLevel(0)
+    if blade and PS.isIgnited(blade) then
+        if blade:getBloodLevel() > 0 then
+            blade:setBloodLevel(0)
+        end
+        PS.applyNoWornItemDamage(blade)
     end
 end
 

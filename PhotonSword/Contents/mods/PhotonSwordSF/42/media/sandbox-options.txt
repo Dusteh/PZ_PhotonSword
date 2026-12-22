@@ -6,6 +6,9 @@ option PhotonSword.BatteryLifeHours
 option PhotonSword.DamageMultiplier
 {type = double, min = 0.1, max = 5, default = 1, page = PhotonSword, translation = PhotonSword_DamageMultiplier,}
 
+option PhotonSword.NoWornItemDamage
+{type = boolean, default = false, page = PhotonSword, translation = PhotonSword_NoWornItemDamage,}
+
 option PhotonSword.ExtinguishWhileRunning
 {type = boolean, default = true, page = PhotonSword, translation = PhotonSword_ExtinguishWhileRunning,}
 
