@@ -136,9 +136,9 @@ if SF.registerBisection then
             cut1   = { cut = "arm",   chanceMult = 1.4 }, -- diagonal slash: high arm sever chance
             cut2   = { cut = "waist", chanceMult = 1.5 }, -- horizontal sweep: favors waist bisection
             cut3   = { cut = "arm",   chanceMult = 1.4 }, -- return diagonal slash: high arm sever chance
-            cleave = { cut = "waist", chanceMult = 2.0 }, -- heavy wide cleave: near-guaranteed waist bisection
-            slam   = { cut = "head",  chanceMult = 1.6 }, -- heavy overhead slam: high decapitation chance
-            thrust = { cut = "none",  chanceMult = 0.0 }, -- lunging stab: does not bisect
+            cleave = { cut = "waist",    chanceMult = 2.0 }, -- heavy wide cleave: near-guaranteed waist bisection
+            slam   = { cut = "vertical", chanceMult = 1.8 }, -- heavy overhead downward strike: top-to-bottom vertical bisection
+            thrust = { cut = "none",     chanceMult = 0.0 }, -- lunging stab: does not bisect
         },
     }
 end
