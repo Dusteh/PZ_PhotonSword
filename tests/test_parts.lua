@@ -118,5 +118,9 @@ do
     SandboxVars = prevVars
 end
 
+-- An ignited photon sword is a plasma blade, not steel: it must not declare Sharpness in its item script.
+check(not read("scripts/item_photonsword.txt"):find("Sharpness%s*="),
+    "item_photonsword.txt does not declare Sharpness")
+
 print(checks .. " checks, " .. fails .. " failed")
 os.exit(fails == 0 and 0 or 1)

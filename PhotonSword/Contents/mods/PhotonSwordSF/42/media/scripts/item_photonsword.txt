@@ -99,6 +99,5 @@ module PhotonSword
         TwoHandWeapon = true,
         UnequipSound = KatanaUnEquip,
         WeaponLength = 0.4,
-        Sharpness = 1.0,
     }
 }

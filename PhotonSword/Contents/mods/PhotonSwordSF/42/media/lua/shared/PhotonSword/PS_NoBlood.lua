@@ -13,6 +13,12 @@ local function onPlayerUpdate(playerObj)
         if blade:getBloodLevel() > 0 then
             blade:setBloodLevel(0)
         end
+        -- Pre-existing ignited blades from older saves may still carry a Sharpness attribute; keep them at 1.0
+        -- until extinguished and re-ignited (newly created blades have no Sharpness attribute at all).
+        if blade.hasSharpness and blade:hasSharpness() and blade.getSharpness and blade.setSharpness
+                and blade:getSharpness() < 1.0 then
+            blade:setSharpness(1.0)
+        end
         PS.applyNoWornItemDamage(blade)
     end
 end

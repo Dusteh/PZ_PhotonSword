@@ -426,6 +426,9 @@ test("ignite and extinguish keep charge and crystal", function(t)
     local plain = instanceItem(PS.BLADE_TYPE)
     t.ok(math.abs(lit:getMaxDamage() - plain:getMaxDamage() * mult) < .001, "damage multiplier not applied")
     t.eq(lit:isDamageMakeHole(), not PS.noWornItemDamage(), "DamageMakeHole matches NoWornItemDamage")
+    if lit.hasSharpness then
+        t.eq(lit:hasSharpness(), false, "ignited photon sword has no sharpness attribute")
+    end
     local prevNoDmg = SandboxVars.PhotonSword.NoWornItemDamage
     t.cleanup(function() SandboxVars.PhotonSword.NoWornItemDamage = prevNoDmg end)
     SandboxVars.PhotonSword.NoWornItemDamage = true
