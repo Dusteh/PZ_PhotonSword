@@ -13,6 +13,50 @@ module Base
         }
     }
 
+    model PS_Part_Halo
+    {
+        mesh = weapons/PS_Part_Halo,
+        texture = weapons/PS_Part_Halo,
+        attachment artifact_parts
+        {
+            offset = 0.0 0.0 0.0,
+            rotate = 0.0 0.0 0.0,
+        }
+    }
+
+    model PS_Part_Wings
+    {
+        mesh = weapons/PS_Part_Wings,
+        texture = weapons/PS_Part_Wings,
+        attachment artifact_parts
+        {
+            offset = 0.0 0.0 0.0,
+            rotate = 0.0 0.0 0.0,
+        }
+    }
+
+    model PS_Part_Lens
+    {
+        mesh = weapons/PS_Part_Lens,
+        texture = weapons/PS_Part_Lens,
+        attachment artifact_parts
+        {
+            offset = 0.0 0.0 0.0,
+            rotate = 0.0 0.0 0.0,
+        }
+    }
+
+    model PS_Part_Lantern
+    {
+        mesh = weapons/PS_Part_Lantern,
+        texture = weapons/PS_Part_Lantern,
+        attachment artifact_parts
+        {
+            offset = 0.0 0.0 0.0,
+            rotate = 0.0 0.0 0.0,
+        }
+    }
+
     model PS_Part_QuickWrap
     {
         mesh = weapons/PS_Part_QuickWrap,
@@ -24,10 +68,142 @@ module Base
         }
     }
 
+    model PS_Part_Splitter
+    {
+        mesh = weapons/PS_Part_Splitter,
+        texture = weapons/PS_Part_Splitter,
+        attachment artifact_parts
+        {
+            offset = 0.0 0.0 0.0,
+            rotate = 0.0 0.0 0.0,
+        }
+    }
+
+    model PS_Part_Conservator
+    {
+        mesh = weapons/PS_Part_Conservator,
+        texture = weapons/PS_Part_Conservator,
+        attachment artifact_parts
+        {
+            offset = 0.0 0.0 0.0,
+            rotate = 0.0 0.0 0.0,
+        }
+    }
+
+    model PS_Part_Scavenged
+    {
+        mesh = weapons/PS_Part_Scavenged,
+        texture = weapons/PS_Part_Scavenged,
+        attachment artifact_parts
+        {
+            offset = 0.0 0.0 0.0,
+            rotate = 0.0 0.0 0.0,
+        }
+    }
+
+    model PS_Part_Attuned
+    {
+        mesh = weapons/PS_Part_Attuned,
+        texture = weapons/PS_Part_Attuned,
+        attachment artifact_parts
+        {
+            offset = 0.0 0.0 0.0,
+            rotate = 0.0 0.0 0.0,
+        }
+    }
+
     model PS_Part_WeightedCap
     {
         mesh = weapons/PS_Part_WeightedCap,
         texture = weapons/PS_Part_WeightedCap,
+        attachment artifact_parts
+        {
+            offset = 0.0 0.0 0.0,
+            rotate = 0.0 0.0 0.0,
+        }
+    }
+
+    model PS_Part_Spike
+    {
+        mesh = weapons/PS_Part_Spike,
+        texture = weapons/PS_Part_Spike,
+        attachment artifact_parts
+        {
+            offset = 0.0 0.0 0.0,
+            rotate = 0.0 0.0 0.0,
+        }
+    }
+
+    model PS_Part_Balanced
+    {
+        mesh = weapons/PS_Part_Balanced,
+        texture = weapons/PS_Part_Balanced,
+        attachment artifact_parts
+        {
+            offset = 0.0 0.0 0.0,
+            rotate = 0.0 0.0 0.0,
+        }
+    }
+
+    model PS_Part_Reservoir
+    {
+        mesh = weapons/PS_Part_Reservoir,
+        texture = weapons/PS_Part_Reservoir,
+        attachment artifact_parts
+        {
+            offset = 0.0 0.0 0.0,
+            rotate = 0.0 0.0 0.0,
+        }
+    }
+
+    model PS_Part_Keepsake
+    {
+        mesh = weapons/PS_Part_Keepsake,
+        texture = weapons/PS_Part_Keepsake,
+        attachment artifact_parts
+        {
+            offset = 0.0 0.0 0.0,
+            rotate = 0.0 0.0 0.0,
+        }
+    }
+
+    model PS_Part_FinishBrass
+    {
+        mesh = weapons/PS_Part_FinishBrass,
+        texture = weapons/PS_Part_FinishBrass,
+        attachment artifact_parts
+        {
+            offset = 0.0 0.0 0.0,
+            rotate = 0.0 0.0 0.0,
+        }
+    }
+
+    model PS_Part_FinishBlued
+    {
+        mesh = weapons/PS_Part_FinishBlued,
+        texture = weapons/PS_Part_FinishBlued,
+        attachment artifact_parts
+        {
+            offset = 0.0 0.0 0.0,
+            rotate = 0.0 0.0 0.0,
+        }
+    }
+
+    model PS_Part_FinishCeramic
+    {
+        mesh = weapons/PS_Part_FinishCeramic,
+        texture = weapons/PS_Part_FinishCeramic,
+        attachment artifact_parts
+        {
+            offset = 0.0 0.0 0.0,
+            rotate = 0.0 0.0 0.0,
+        }
+    }
+
+    model PS_Part_FinishCopper
+    {
+        mesh = weapons/PS_Part_FinishCopper,
+        texture = weapons/PS_Part_FinishCopper,
         attachment artifact_parts
         {
             offset = 0.0 0.0 0.0,

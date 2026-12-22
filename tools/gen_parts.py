@@ -19,13 +19,78 @@ MEDIA = os.path.join(ROOT, "PhotonSword", "Contents", "mods", "PhotonSwordSF", "
 
 def build():
     # The hilt's own radii: pommel 0.0128, grip 0.0126, emitter 0.0157; the blade 0.0089.
+    out = {}
+
+    # Top (emitter)
     claw = partkit.Mesh("PS_Part_ClawMount")
     partkit.claw(claw, (0.096, 0.114, 0.0185), [(0.120, 0.0205), (0.136, 0.0235), (0.154, 0.0205), (0.170, 0.0135)])
+    out["ClawMount"] = claw
+
+    halo = partkit.Mesh("PS_Part_Halo")
+    partkit.halo(halo, (0.096, 0.112, 0.0182), 0.132, 0.0260, thick=0.0024)
+    out["Halo"] = halo
+
+    wings = partkit.Mesh("PS_Part_Wings")
+    partkit.wings(wings, (0.096, 0.114, 0.0184), 0.146, 0.0360, thick=0.0028)
+    out["Wings"] = wings
+
+    lens = partkit.Mesh("PS_Part_Lens")
+    partkit.lens(lens, (0.096, 0.114, 0.0182), 0.126, 0.0210)
+    out["Lens"] = lens
+
+    lantern = partkit.Mesh("PS_Part_Lantern")
+    partkit.lantern(lantern, (0.096, 0.112, 0.0182), 0.162, 0.0245, thick=0.0018)
+    out["Lantern"] = lantern
+
+    # Body (grip)
     wrap = partkit.Mesh("PS_Part_QuickWrap")
     partkit.wrap(wrap, (-0.0445, 0.0555), (0.0138, 0.0138), 1.5)
+    out["QuickWrap"] = wrap
+
+    splitter = partkit.Mesh("PS_Part_Splitter")
+    partkit.splitter(splitter, (-0.044, 0.056), (0.0142, 0.0142), rail=0.0022)
+    out["Splitter"] = splitter
+
+    conservator = partkit.Mesh("PS_Part_Conservator")
+    partkit.conservator(conservator, (-0.044, 0.056), (0.0140, 0.0140), ribs=6)
+    out["Conservator"] = conservator
+
+    scavenged = partkit.Mesh("PS_Part_Scavenged")
+    partkit.scavenged(scavenged, (-0.044, 0.056), (0.0140, 0.0140))
+    out["Scavenged"] = scavenged
+
+    attuned = partkit.Mesh("PS_Part_Attuned")
+    partkit.attuned(attuned, (-0.044, 0.056), (0.0140, 0.0140))
+    out["Attuned"] = attuned
+
+    # Bottom (pommel)
     cap = partkit.Mesh("PS_Part_WeightedCap")
     partkit.cap(cap, -0.046, -0.090, 0.0215, 0.0140)
-    return {"ClawMount": claw, "QuickWrap": wrap, "WeightedCap": cap}
+    out["WeightedCap"] = cap
+
+    spike = partkit.Mesh("PS_Part_Spike")
+    partkit.spike(spike, -0.046, -0.098, 0.0185, 0.0140)
+    out["Spike"] = spike
+
+    balanced = partkit.Mesh("PS_Part_Balanced")
+    partkit.balanced(balanced, -0.046, -0.088, 0.0195, 0.0140)
+    out["Balanced"] = balanced
+
+    reservoir = partkit.Mesh("PS_Part_Reservoir")
+    partkit.reservoir(reservoir, -0.046, -0.094, 0.0190, 0.0140)
+    out["Reservoir"] = reservoir
+
+    keepsake = partkit.Mesh("PS_Part_Keepsake")
+    partkit.keepsake(keepsake, -0.046, -0.092, 0.0165, 0.0140)
+    out["Keepsake"] = keepsake
+
+    # Finishes (machined trim collars at emitter neck and pommel neck)
+    for name in ("FinishBrass", "FinishBlued", "FinishCeramic", "FinishCopper"):
+        m = partkit.Mesh(f"PS_Part_{name}")
+        partkit.finish_bands(m, [(0.062, 0.078, 0.0154), (-0.054, -0.044, 0.0146)])
+        out[name] = m
+
+    return out
 
 
 def main():

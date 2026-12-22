@@ -103,11 +103,21 @@ function PS.guardPays(player, drain)
     return true
 end
 
+local function partGuardBonus(player)
+    local AP = rawget(_G, "ArtifactParts")
+    local held = player and PS.getHeld and PS.getHeld(player) or nil
+    if type(AP) == "table" and type(AP.stat) == "function" and held then
+        return AP.stat(held, "guardBonus")
+    end
+    return 0
+end
+
 -- Percent chance player's guard deflects a bullet.
 function PS.deflectChance(player)
     local low, high = range("DeflectChanceMin", "DeflectChanceMax")
     return math.min(100, 100 * (low + (high - low) * PS.guardSkill(player))
-        + SF.getTrackStat(player, PS.BLADE_TRACK, "guard")) -- Steady Guard (PS_Tracks.lua)
+        + SF.getTrackStat(player, PS.BLADE_TRACK, "guard") -- Steady Guard (PS_Tracks.lua)
+        + partGuardBonus(player))
 end
 
 -- How much of a shotgun blast player's guard soaks (0-1): a share by guard skill, or all of it on a
@@ -234,7 +244,7 @@ PS.meleeStrike = meleeStrike
 
 function PS.blockChance(player)
     local low, high = range("BlockChanceMin", "BlockChanceMax")
-    return 100 * (low + (high - low) * PS.guardSkill(player))
+    return math.min(100, 100 * (low + (high - low) * PS.guardSkill(player)) + partGuardBonus(player))
 end
 
 function PS.meleeGuardHandled(attacker, player)

@@ -45,12 +45,21 @@ local function drainBlade(playerObj, blade, drain)
     end
 end
 
+local function bladeDrainScale(blade)
+    local AP = rawget(_G, "ArtifactParts")
+    if type(AP) ~= "table" or type(AP.stat) ~= "function" then return 1 end
+    local eff = math.max(0.1, 1 - AP.stat(blade, "efficiency") / 100)
+    local res = 1 + math.max(0, AP.stat(blade, "reservoirBonus")) / 100
+    return eff / res
+end
+
 local function drainPlayer(playerObj, drain)
     -- Thrifty Cell (PS_Tracks.lua): percent.
     drain = drain * math.max(0.1, 1 + SF.getTrackStat(playerObj, PS.BLADE_TRACK, "drain") / 100)
     local blades = playerObj:getInventory():getAllTypeRecurse(PS.BLADE_TYPE)
     for i = blades:size() - 1, 0, -1 do
-        drainBlade(playerObj, blades:get(i), drain)
+        local b = blades:get(i)
+        drainBlade(playerObj, b, drain * bladeDrainScale(b))
     end
 end
 
